@@ -1,8 +1,8 @@
 {
   "name": "Shenhe Translate",
   "short_name": "Shenhe",
-  "description": "Trang web dịch thông minh có tích hợp AI - Lấy cảm hứng từ Shenhe Genshin Impact",
-  "start_url": "./index.html",
+  "description": "Trang web dịch thông minh có tích hợp AI",
+  "start_url": "/index.html",
   "display": "standalone",
   "background_color": "#a1c4fd",
   "theme_color": "#6EB6C7",
@@ -10,43 +10,7 @@
   "icons": [
     {
       "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
-      "sizes": "72x72",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
-      "sizes": "96x96",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
-      "sizes": "128x128",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
-      "sizes": "144x144",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
-      "sizes": "152x152",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
       "sizes": "192x192",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
-      "sizes": "384x384",
       "type": "image/jpeg",
       "purpose": "any"
     },
@@ -57,18 +21,10 @@
       "purpose": "any maskable"
     }
   ],
-  "categories": ["utilities", "productivity", "education"],
+  "categories": ["utilities", "productivity"],
   "lang": "vi",
   "dir": "ltr",
-  "scope": "./",
-  "prefer_related_applications": false,
-  "share_target": {
-    "action": "./index.html",
-    "method": "GET",
-    "params": {
-      "text": "text"
-    }
-  },
-  "iarc_rating_id": "empty"
+  "scope": "/",
+  "prefer_related_applications": false
 }
 

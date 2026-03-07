@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
     
-    <!-- Tesseract.js is loaded lazily when needed (performance improvement) -->
+    <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
     
     <!-- PWA Manifest -->
     <link rel="manifest" href="manifest.json">
@@ -118,10 +118,10 @@
                         <div class="tools-bar">
                             <span id="charCount">0/5000</span>
                             <div class="actions">
-                                <button id="voiceInputBtn" data-tooltip="Nhập bằng giọng nói"><i class="fa-solid fa-microphone"></i></button>
-                                <button id="pasteBtn" data-tooltip="Dán từ clipboard"><i class="fa-regular fa-paste"></i></button>
-                                <button id="clearBtn" data-tooltip="Xóa văn bản"><i class="fa-solid fa-trash"></i></button>
-                                <button id="speakSourceBtn" data-tooltip="Đọc văn bản gốc"><i class="fa-solid fa-volume-high"></i></button>
+                                <button id="voiceInputBtn" title="Nhập bằng giọng nói"><i class="fa-solid fa-microphone"></i></button>
+                                <button id="pasteBtn" title="Dán"><i class="fa-regular fa-paste"></i></button>
+                                <button id="clearBtn" title="Xóa"><i class="fa-solid fa-trash"></i></button>
+                                <button id="speakSourceBtn" title="Đọc"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
                     </div>
