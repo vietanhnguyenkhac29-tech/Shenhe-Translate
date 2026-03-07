@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shenhe- Trang web dịch thông minh có tích hợp AI </title>
+    
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Shenhe Translate">
+    <link rel="apple-touch-icon" href="z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg">
+    <meta name="theme-color" content="#6EB6C7">
+    <meta name="description" content="Trang web dịch thông minh có tích hợp AI - Lấy cảm hứng từ Shenhe Genshin Impact">
+</head>
+<body>
+    <div class="bg-overlay"></div>
+    <div class="snowflakes" aria-hidden="true">
+        <div class="snowflake">❅</div><div class="snowflake">❆</div><div class="snowflake">❅</div>
+        <div class="snowflake">❆</div><div class="snowflake">❅</div><div class="snowflake">❆</div>
+        <div class="snowflake">❅</div><div class="snowflake">❆</div><div class="snowflake">❅</div>
+        <div class="snowflake">❆</div>
+    </div>
+<!-- container -->
+    <div class="container">
+        <!-- Settings Button -->
+        <button id="settingsBtn" class="settings-btn">
+            <i class="fa-solid fa-gear"></i>
+        </button>
+        
+        <header class="header">
+            <div class="logo-wrapper">
+                <img src="z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg" alt="Shenhe Avatar" class="shenhe-avatar">
+                <div class="logo-text">
+                    <h1>Shenhe Translate</h1>
+                    <p>Shenhe- Trang web dịch thông minh có tích hợp AI</p>
+                </div>
+            </div>
+        </header>
+<!-- Hộp văn bản -->
+        <main class="glass-box">
+            
+            <nav class="mode-tabs">
+                <button class="tab-btn active" data-tab="text"><i class="fa-solid fa-font"></i> Văn bản</button>
+                <button class="tab-btn" data-tab="image"><i class="fa-regular fa-image"></i> Hình ảnh</button>
+                <button class="tab-btn" data-tab="website"><i class="fa-solid fa-globe"></i> Trang web</button>
+            </nav>
+<!-- Nút chọn ngôn ngữ  -->
+            <div class="controls">
+            <div class="select-wrapper">
+                    <select id="sourceLang">
+                        <option value="auto">✨ Tự động</option>
+                        <option value="vi">Tiếng Việt</option>
+                        <option value="en">Tiếng Anh</option>
+                        <option value="zh-CN">Tiếng Trung</option>
+                        <option value="ja">Tiếng Nhật</option>
+                        <option value="ko">Tiếng Hàn</option>
+                        <option value="fr">Tiếng Pháp</option>
+                        <option value="de">Tiếng Đức</option>
+                        <option value="es">Tiếng Tây Ban Nha</option>
+                        <option value="ru">Tiếng Nga</option>
+                        <option value="th">Tiếng Thái</option>
+                        <option value="ar">Tiếng Ả Rập</option>
+                        <option value="hi">Tiếng Hindi</option>
+                        <option value="id">Tiếng Indonesia</option>
+                        <option value="ms">Tiếng Malaysia</option>
+                        <option value="pt">Tiếng Bồ Đào Nha</option>
+                        <option value="it">Tiếng Ý</option>
+                        <option value="nl">Tiếng Hà Lan</option>
+                    </select>
+                    <span id="detectedLang" class="detected-lang"></span>
+                </div>
+
+                <div class="controls-center">
+                    <button id="swapBtn" class="icon-btn" title="Đảo ngược ngôn ngữ">
+                        <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                    </button>
+                </div>
+
+                <div class="select-wrapper">
+                    <select id="targetLang">
+                        <option value="vi" selected>Tiếng Việt</option>
+                        <option value="en">Tiếng Anh</option>
+                        <option value="zh-CN">Tiếng Trung</option>
+                        <option value="ja">Tiếng Nhật</option>
+                        <option value="ko">Tiếng Hàn</option>
+                        <option value="fr">Tiếng Pháp</option>
+                        <option value="de">Tiếng Đức</option>
+                        <option value="es">Tiếng Tây Ban Nha</option>
+                        <option value="ru">Tiếng Nga</option>
+                        <option value="th">Tiếng Thái</option>
+                        <option value="ar">Tiếng Ả Rập</option>
+                        <option value="hi">Tiếng Hindi</option>
+                        <option value="id">Tiếng Indonesia</option>
+                        <option value="ms">Tiếng Malaysia</option>
+                        <option value="pt">Tiếng Bồ Đào Nha</option>
+                        <option value="it">Tiếng Ý</option>
+                        <option value="nl">Tiếng Hà Lan</option>
+                    </select>
+                </div>
+            </div>
+<!-- ô cần dịch -->
+            <div id="textPanel" class="tab-panel active">
+                <div class="translation-area">
+                    <div class="text-box source-box">
+                        <textarea id="sourceText" placeholder="Nhập văn bản cần dịch..."></textarea>
+                        <div class="tools-bar">
+                            <span id="charCount">0/5000</span>
+                            <div class="actions">
+                                <button id="voiceInputBtn" title="Nhập bằng giọng nói"><i class="fa-solid fa-microphone"></i></button>
+                                <button id="pasteBtn" title="Dán"><i class="fa-regular fa-paste"></i></button>
+                                <button id="clearBtn" title="Xóa"><i class="fa-solid fa-trash"></i></button>
+                                <button id="speakSourceBtn" title="Đọc"><i class="fa-solid fa-volume-high"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-box target-box">
+                        <div class="loading-overlay" id="loader"><i class="fa-solid fa-snowflake fa-spin"></i></div>
+                        <textarea id="targetText" placeholder="Bản dịch sẽ hiện ở đây..." readonly></textarea>
+                        <div class="tools-bar">
+                            <div class="actions right">
+                                <button id="copyBtn" title="Sao chép"><i class="fa-regular fa-copy"></i></button>
+                                <button id="speakTargetBtn" title="Đọc"><i class="fa-solid fa-volume-high"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <button id="translateBtn" class="big-btn"><span>Dịch Ngay</span> <i class="fa-solid fa-wand-magic-sparkles"></i></button>
+            </div>
+<!-- khu nhập ảnh -->
+            <div id="imagePanel" class="tab-panel">
+                <div class="upload-area" id="dropZone">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <p>Nhấn để tải ảnh lên</p>
+                    <p class="sub-text">Shenhe sẽ tự động quét chữ trong ảnh</p>
+                    <input type="file" id="imageInput" accept="image/*" hidden>
+                </div>
+                <div id="imagePreviewContainer" style="display: none;">
+                    <img id="imagePreview" src="" alt="Preview">
+                    <p id="ocrStatus" class="status-text">❄️ Đang xử lý...</p>
+                </div>
+            </div>
+<!-- dịch từ website -->
+            <div id="websitePanel" class="tab-panel">
+                <div class="url-input-group">
+                    <input type="text" id="websiteUrl" placeholder="Nhập link trang web (VD: genshin.hoyoverse.com)">
+                    <button id="translateWebBtn" class="big-btn"><span>Dịch Trang Web</span> <i class="fa-solid fa-arrow-up-right-from-square"></i></button>
+                </div>
+            </div>
+
+            <!-- Lịch sử dịch -->
+            <div class="history-section">
+                <div class="history-header">
+                    <h3><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử dịch</h3>
+                    <button id="clearHistoryBtn" class="small-btn">Xóa lịch sử</button>
+                </div>
+                <div id="historyList" class="history-list"></div>
+            </div>
+
+        </main>
+    </div>
+    <div id="toast" class="toast"></div>
+    
+    <!-- Settings Panel -->
+    <div id="settingsPanel" class="settings-panel">
+        <div class="settings-header">
+            <h3><i class="fa-solid fa-gear"></i> Cài đặt</h3>
+            <button id="closeSettingsBtn" class="close-settings"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="settings-content">
+            <div class="setting-item">
+                <label>
+                    <span><i class="fa-solid fa-moon"></i> Chế độ tối</span>
+                    <input type="checkbox" id="darkModeToggle">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-item">
+                <label>
+                    <span><i class="fa-solid fa-bolt"></i> Dịch tự động khi gõ</span>
+                    <input type="checkbox" id="autoTranslateToggleSetting">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-item">
+                <label>
+                    <span><i class="fa-solid fa-volume-high"></i> Giọng nói</span>
+                    <input type="checkbox" id="speechToggle" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-item">
+                <label>
+                    <span><i class="fa-solid fa-snowflake"></i> Hiệu ứng tuyết</span>
+                    <input type="checkbox" id="snowEffectToggle" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-item">
+                <label>
+                    <span><i class="fa-solid fa-robot"></i> Chế độ AI (DeepL)</span>
+                    <input type="checkbox" id="aiModeToggle">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-item stats-item">
+                <span><i class="fa-solid fa-chart-line"></i> Thống kê</span>
+                <div class="stats-info" id="statsInfo">
+                    <span>Lượt dịch: <b id="translationCount">0</b></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Button (Bottom Right) -->
+    <button id="historyToggleBtn" class="history-toggle-btn" title="Lịch sử dịch">
+        <i class="fa-solid fa-clock-rotate-left"></i>
+    </button>
+
+    <!-- History Panel -->
+    <div id="historyPanel" class="history-panel">
+        <div class="history-panel-header">
+            <h3><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử dịch</h3>
+            <div class="history-header-actions">
+                <button id="pinHistoryBtn" class="pin-btn" title="Ghim lịch sử">
+                    <i class="fa-solid fa-thumbtack"></i>
+                </button>
+                <button id="clearHistoryPanelBtn" class="clear-history-btn" title="Xóa lịch sử">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+                <button id="closeHistoryBtn" class="close-history"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
+        <div id="historyPanelList" class="history-panel-list"></div>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>

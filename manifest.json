@@ -1,0 +1,30 @@
+{
+  "name": "Shenhe Translate",
+  "short_name": "Shenhe",
+  "description": "Trang web dịch thông minh có tích hợp AI",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#a1c4fd",
+  "theme_color": "#6EB6C7",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["utilities", "productivity"],
+  "lang": "vi",
+  "dir": "ltr",
+  "scope": "/",
+  "prefer_related_applications": false
+}
+
