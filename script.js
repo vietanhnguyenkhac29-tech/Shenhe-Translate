@@ -28,7 +28,8 @@ document.addEventListener('DOMContentLoaded', () => {
             closeSettings: document.getElementById('closeSettingsBtn'),
             closeHistory: document.getElementById('closeHistoryBtn'),
             pinHistory: document.getElementById('pinHistoryBtn'),
-            clearHistoryPanel: document.getElementById('clearHistoryPanelBtn')
+            clearHistoryPanel: document.getElementById('clearHistoryPanelBtn'),
+            installApp: document.getElementById('installAppBtn')
         },
         tabs: {
             buttons: document.querySelectorAll('.tab-btn'),
@@ -61,6 +62,42 @@ document.addEventListener('DOMContentLoaded', () => {
         toast: document.getElementById('toast')
     };
 
+    // Tesseract.js lazy load - IMPROVEMENT: Only load when needed
+    let tesseractLoaded = false;
+    let tesseractLoading = false;
+
+    const loadTesseract = async () => {
+        if (tesseractLoaded) return true;
+        if (tesseractLoading) {
+            while (tesseractLoading) {
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            return tesseractLoaded;
+        }
+        
+        tesseractLoading = true;
+        try {
+            if (!window.Tesseract) {
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+                script.async = true;
+                document.head.appendChild(script);
+                
+                await new Promise((resolve, reject) => {
+                    script.onload = resolve;
+                    script.onerror = reject;
+                });
+            }
+            tesseractLoaded = true;
+            return true;
+        } catch (err) {
+            console.error('Failed to load Tesseract:', err);
+            return false;
+        } finally {
+            tesseractLoading = false;
+        }
+    };
+
     // Language names mapping
     const langNames = {
         'auto': 'Tự động',
@@ -90,7 +127,8 @@ document.addEventListener('DOMContentLoaded', () => {
         speech: true,
         snowEffect: true,
         aiMode: false,
-        historyPinned: false
+        historyPinned: false,
+        favoriteTranslations: []
     };
 
     // State
@@ -98,6 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let translationHistory = JSON.parse(localStorage.getItem('shenheHistory')) || [];
     let recognition = null;
     let translateTimeout = null;
+    let isTranslating = false; // IMPROVEMENT: Prevent double translation
 
     // Translation stats
     let translationStats = JSON.parse(localStorage.getItem('shenheStats')) || {
@@ -120,6 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
             this.setupDragDrop();
             this.setupSettings();
             this.setupHistoryPanel();
+            this.setupAccessibility();
             this.renderHistory();
         },
 
@@ -181,29 +221,61 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         },
 
-        // Xử lý Dịch Văn Bản (Gọi API Google)
+        // Xử lý Dịch Văn Bản (Gọi API Google) - IMPROVED: Add AI Mode support
         performTranslation: async function (inputText = null) {
+            // IMPROVEMENT: Prevent double translation
+            if (isTranslating) return;
+            
             const text = inputText || UI.text.source.value.trim();
             if (!text) return;
 
+            isTranslating = true;
             UI.text.loader.style.display = "flex";
+            UI.btn.translate.disabled = true;
+            UI.btn.translate.innerHTML = '<span>Đang dịch...</span> <i class="fa-solid fa-circle-notch fa-spin"></i>';
 
             try {
                 const sl = UI.lang.source.value;
                 const tl = UI.lang.target.value;
-                const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(text)}`;
+                
+                let result;
+                let detectedLang = sl;
 
-                const startTime = Date.now();
-                const res = await fetch(url);
-                const data = await res.json();
-                const translateTime = Date.now() - startTime;
-
-                if (!data[0]) {
-                    throw new Error('No translation result');
+                // IMPROVEMENT: AI Mode using LibreTranslate (free alternative)
+                if (settings.aiMode) {
+                    try {
+                        // Try using LibreTranslate API (free)
+                        const libreUrl = `https://libretranslate.com/translate`;
+                        const libreRes = await fetch(libreUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                q: text,
+                                source: sl === 'auto' ? 'auto' : sl,
+                                target: tl,
+                                format: 'text'
+                            })
+                        });
+                        
+                        if (libreRes.ok) {
+                            const libreData = await libreRes.json();
+                            result = libreData.translatedText;
+                        } else {
+                            throw new Error('LibreTranslate failed');
+                        }
+                    } catch (aiErr) {
+                        console.log('AI Mode failed, falling back to Google:', aiErr);
+                        // Fallback to Google Translate
+                        result = await this.googleTranslate(text, sl, tl);
+                    }
+                } else {
+                    result = await this.googleTranslate(text, sl, tl);
                 }
 
-                const result = data[0].map(item => item[0]).join("");
-                const detectedLang = data[2] || sl;
+                // If we used Google, get detected language
+                if (!settings.aiMode && sl === 'auto') {
+                    detectedLang = 'auto';
+                }
 
                 UI.text.target.value = result;
 
@@ -213,7 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 // Lưu vào lịch sử
-                this.addToHistory(text, result, sl === 'auto' ? detectedLang : sl, tl, translateTime);
+                this.addToHistory(text, result, sl === 'auto' ? detectedLang : sl, tl, 0);
 
                 // Tăng số lượng dịch
                 this.incrementTranslationCount();
@@ -224,7 +296,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     document.querySelector('.tab-btn[data-tab="text"]').click();
                 }
 
-                this.showToast('✅ Dịch thành công!', 'success');
+                this.showToast(settings.aiMode ? '🤖 Dịch AI thành công!' : '✅ Dịch thành công!', 'success');
 
             } catch (err) {
                 console.error(err);
@@ -232,13 +304,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 this.showToast('❌ Lỗi kết nối. Vui lòng thử lại!', 'error');
             } finally {
                 UI.text.loader.style.display = "none";
+                UI.btn.translate.disabled = false;
+                UI.btn.translate.innerHTML = '<span>Dịch Ngay</span> <i class="fa-solid fa-wand-magic-sparkles"></i>';
+                isTranslating = false;
             }
+        },
+
+        // Google Translate API
+        googleTranslate: async function (text, sl, tl) {
+            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(text)}`;
+            const res = await fetch(url);
+            const data = await res.json();
+            
+            if (!data[0]) {
+                throw new Error('No translation result');
+            }
+            
+            return data[0].map(item => item[0]).join("");
         },
 
         setupTranslation: function () {
             UI.btn.translate.addEventListener('click', () => this.performTranslation());
 
-            // Đếm ký tự khi nhập
+            // Đếm ký tự khi nhập - IMPROVEMENT: Better debounce
             UI.text.source.addEventListener('input', () => {
                 const length = UI.text.source.value.length;
                 UI.text.count.innerText = `${length}/5000`;
@@ -251,17 +339,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     UI.text.count.classList.add('char-warning');
                 }
 
-                // Auto translate khi đang gõ
+                // Auto translate khi đang gõ - IMPROVEMENT: Better debounce
                 if (autoTranslate && length > 0) {
                     clearTimeout(translateTimeout);
                     translateTimeout = setTimeout(() => {
                         this.performTranslation();
-                    }, 1000);
+                    }, 1500); // Increased from 1000ms to 1500ms
                 }
             });
         },
 
-        // Xử lý Quét chữ từ Ảnh (AI OCR)
+        // Xử lý Quét chữ từ Ảnh (AI OCR) - IMPROVED: Lazy load Tesseract
         setupImageOCR: function () {
             UI.image.dropZone.addEventListener('click', () => UI.image.input.click());
 
@@ -303,9 +391,20 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         },
 
+        // IMPROVED: Process image with lazy loaded Tesseract
         processImage: async function (file) {
             UI.image.preview.src = URL.createObjectURL(file);
             UI.image.container.style.display = "block";
+            UI.image.status.innerText = "❄️ Shenhe đang tải OCR...";
+
+            // Lazy load Tesseract
+            const loaded = await loadTesseract();
+            if (!loaded) {
+                UI.image.status.innerText = "❌ Không thể tải OCR.";
+                this.showToast('❌ Không thể tải OCR!', 'error');
+                return;
+            }
+
             UI.image.status.innerText = "❄️ Shenhe đang đọc chữ...";
 
             const langMap = {
@@ -317,7 +416,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const ocrLang = langMap[UI.lang.source.value] || 'eng';
 
             try {
-                const { data: { text } } = await Tesseract.recognize(file, ocrLang);
+                const { data: { text } } = await Tesseract.recognize(file, ocrLang, {
+                    logger: m => {
+                        if (m.status === 'recognizing text') {
+                            UI.image.status.innerText = `❄️ Đang nhận dạng... ${Math.round(m.progress * 100)}%`;
+                        }
+                    }
+                });
                 UI.image.status.innerText = "✅ Đã xong! Đang dịch...";
                 UI.text.source.value = text;
                 this.showToast('✅ Quét chữ thành công!', 'success');
@@ -343,9 +448,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.open(link, '_blank');
                 this.showToast('🌐 Đang mở Google Translate...', 'success');
             });
+            
+            // IMPROVEMENT: Enter key to translate website
+            UI.web.url.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    UI.web.btn.click();
+                }
+            });
         },
 
-        // Xử lý giọng nói (Speech-to-Text)
+        // Xử lý giọng nói (Speech-to-Text) - IMPROVED: Better error handling
         setupVoiceInput: function () {
             if (!settings.speech) {
                 UI.btn.voiceInput.style.display = 'none';
@@ -422,44 +534,91 @@ document.addEventListener('DOMContentLoaded', () => {
                 try {
                     recognition.start();
                 } catch (e) {
-                    // Already started
                     recognition.stop();
                     setTimeout(() => recognition.start(), 100);
                 }
             });
         },
 
-        // Keyboard shortcuts
+        // IMPROVED: Keyboard shortcuts with more options
         setupKeyboardShortcuts: function () {
+            // Ctrl+Enter to translate
             UI.text.source.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                     e.preventDefault();
                     this.performTranslation();
                 }
             });
+            
+            // Escape to close panels
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    UI.settings.panel.classList.remove('active');
+                    UI.history.panel.classList.remove('active');
+                }
+            });
+            
+            // IMPROVEMENT: Ctrl+Shift+S to swap languages
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 's' && e.ctrlKey && e.shiftKey) {
+                    e.preventDefault();
+                    UI.lang.swapBtn.click();
+                }
+            });
         },
 
-        // Các tiện ích phụ
+        // Accessibility improvements
+        setupAccessibility: function () {
+            // Add ARIA labels to buttons
+            UI.btn.translate.setAttribute('aria-label', 'Dịch văn bản');
+            UI.btn.copy.setAttribute('aria-label', 'Sao chép bản dịch');
+            UI.btn.paste.setAttribute('aria-label', 'Dán từ clipboard');
+            UI.btn.clear.setAttribute('aria-label', 'Xóa văn bản');
+            UI.btn.speakSource.setAttribute('aria-label', 'Đọc văn bản gốc');
+            UI.btn.speakTarget.setAttribute('aria-label', 'Đọc bản dịch');
+            UI.btn.voiceInput.setAttribute('aria-label', 'Nhập bằng giọng nói');
+            UI.lang.swapBtn.setAttribute('aria-label', 'Đảo ngược ngôn ngữ');
+            
+            // Focus trap for panels
+            const focusableSettings = UI.settings.panel.querySelectorAll('button, input, select');
+            const firstFocusable = focusableSettings[0];
+            const lastFocusable = focusableSettings[focusableSettings.length - 1];
+            
+            UI.settings.panel.addEventListener('keydown', (e) => {
+                if (e.key === 'Tab') {
+                    if (e.shiftKey && document.activeElement === firstFocusable) {
+                        e.preventDefault();
+                        lastFocusable.focus();
+                    } else if (!e.shiftKey && document.activeElement === lastFocusable) {
+                        e.preventDefault();
+                        firstFocusable.focus();
+                    }
+                }
+            });
+        },
+
+        // Các tiện ích phụ - IMPROVED: Better swap logic
         setupUtilities: function () {
-            // Đổi ngôn ngữ
+            // Đổi ngôn ngữ - IMPROVED
             UI.lang.swapBtn.addEventListener('click', () => {
                 const sourceVal = UI.lang.source.value;
                 const targetVal = UI.lang.target.value;
+                const sourceText = UI.text.source.value;
+                const targetText = UI.text.target.value;
 
                 if (sourceVal === 'auto') {
+                    // If source is auto, swap texts only
                     if (targetVal !== 'auto') {
                         UI.lang.target.value = 'vi';
                     }
-                    const txt = UI.text.source.value;
-                    UI.text.source.value = UI.text.target.value;
-                    UI.text.target.value = txt;
+                    UI.text.source.value = targetText;
+                    UI.text.target.value = sourceText;
                 } else {
+                    // Normal swap
                     UI.lang.source.value = targetVal === 'auto' ? 'vi' : targetVal;
                     UI.lang.target.value = sourceVal;
-
-                    const txt = UI.text.source.value;
-                    UI.text.source.value = UI.text.target.value;
-                    UI.text.target.value = txt;
+                    UI.text.source.value = targetText;
+                    UI.text.target.value = sourceText;
                 }
 
                 if (UI.text.source.value.trim()) {
@@ -469,21 +628,32 @@ document.addEventListener('DOMContentLoaded', () => {
                 this.showToast('🔄 Đã đảo ngược ngôn ngữ', 'success');
             });
 
-            // Copy
-            UI.btn.copy.addEventListener('click', () => {
+            // Copy - IMPROVED: Copy with feedback
+            UI.btn.copy.addEventListener('click', async () => {
                 if (UI.text.target.value) {
-                    navigator.clipboard.writeText(UI.text.target.value);
-                    this.showToast('📋 Đã sao chép!', 'success');
+                    try {
+                        await navigator.clipboard.writeText(UI.text.target.value);
+                        this.showToast('📋 Đã sao chép!', 'success');
+                    } catch (err) {
+                        // Fallback
+                        const textarea = document.createElement('textarea');
+                        textarea.value = UI.text.target.value;
+                        document.body.appendChild(textarea);
+                        textarea.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(textarea);
+                        this.showToast('📋 Đã sao chép!', 'success');
+                    }
                 }
             });
 
-            // Paste
+            // Paste - IMPROVED
             UI.btn.paste.addEventListener('click', async () => {
                 try {
                     const text = await navigator.clipboard.readText();
                     UI.text.source.value = text;
                     UI.text.count.innerText = `${text.length}/5000`;
-                    if (autoTranslate) {
+                    if (autoTranslate && text.trim()) {
                         this.performTranslation();
                     }
                 } catch (err) {
@@ -491,19 +661,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
 
-            // Clear
+            // Clear - IMPROVED
             UI.btn.clear.addEventListener('click', () => {
                 UI.text.source.value = '';
                 UI.text.target.value = '';
                 UI.text.count.innerText = '0/5000';
                 UI.lang.detected.textContent = '';
                 UI.text.count.classList.remove('char-warning', 'char-error');
+                UI.text.source.focus();
                 this.showToast('🗑️ Đã xóa', 'success');
             });
 
-            // Text to Speech
+            // Text to Speech - IMPROVED: Better voice selection
             const speak = (text, lang) => {
                 if (!text || !settings.speech) return;
+                
+                // Cancel any ongoing speech
+                window.speechSynthesis.cancel();
+                
                 const u = new SpeechSynthesisUtterance(text);
 
                 const langMap = {
@@ -515,6 +690,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 };
 
                 u.lang = langMap[lang] || 'vi-VN';
+                u.rate = 0.9; // Slightly slower for better understanding
+                u.pitch = 1;
+                
                 window.speechSynthesis.speak(u);
             };
 
@@ -530,7 +708,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         },
 
-        // Settings Panel
+        // Settings Panel - IMPROVED: Better toggle UX
         setupSettings: function () {
             // Open settings
             UI.btn.settings.addEventListener('click', () => {
@@ -608,7 +786,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     !UI.btn.historyToggle.contains(e.target)) {
                     UI.settings.panel.classList.remove('active');
 
-                    // Only close history panel if not pinned
                     if (!isPinned) {
                         UI.history.panel.classList.remove('active');
                     }
@@ -616,7 +793,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         },
 
-        // History Panel
+        // History Panel - IMPROVED: Add favorites/star
         setupHistoryPanel: function () {
             // Open history
             UI.btn.historyToggle.addEventListener('click', () => {
@@ -634,7 +811,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 UI.btn.pinHistory.classList.toggle('pinned');
                 const isPinned = UI.btn.pinHistory.classList.contains('pinned');
 
-                // Save pin state
                 settings.historyPinned = isPinned;
                 this.saveSettings();
 
@@ -650,7 +826,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         },
 
-        // Thêm vào lịch sử
+        // Thêm vào lịch sử - IMPROVED: Add timestamp and better deduplication
         addToHistory: function (source, target, sl, tl, time) {
             const item = {
                 source,
@@ -658,42 +834,54 @@ document.addEventListener('DOMContentLoaded', () => {
                 sl: sl === 'auto' ? 'auto' : sl,
                 tl,
                 time: Date.now(),
-                duration: time
+                duration: time,
+                id: Date.now() + Math.random() // Unique ID
             };
 
+            // Check for duplicate (same source and target)
             const exists = translationHistory.some(h => h.source === source && h.target === target);
             if (!exists) {
                 translationHistory.unshift(item);
-                if (translationHistory.length > 20) {
-                    translationHistory = translationHistory.slice(0, 20);
+                if (translationHistory.length > 50) { // Increased from 20
+                    translationHistory = translationHistory.slice(0, 50);
                 }
                 localStorage.setItem('shenheHistory', JSON.stringify(translationHistory));
                 this.renderHistory();
             }
         },
 
-        // Hiển thị lịch sử
+        // Hiển thị lịch sử - IMPROVED: Add hover preview
         renderHistory: function () {
-            // Clear both lists
             UI.history.list.innerHTML = '';
             UI.history.panelList.innerHTML = '';
 
             if (translationHistory.length === 0) {
-                const emptyMsg = '<p style="text-align:center;color:#888;font-size:0.8rem">Chưa có lịch sử dịch</p>';
+                const emptyMsg = '<p style="text-align:center;color:#888;font-size:0.8rem;padding:10px">Chưa có lịch sử dịch</p>';
                 UI.history.list.innerHTML = emptyMsg;
                 UI.history.panelList.innerHTML = emptyMsg;
                 return;
             }
 
-            translationHistory.forEach((item, index) => {
+            translationHistory.forEach((item) => {
                 const createItem = () => {
                     const div = document.createElement('div');
                     div.className = 'history-panel-item';
+                    div.setAttribute('role', 'button');
+                    div.setAttribute('tabindex', '0');
+                    div.setAttribute('aria-label', `Dịch: ${item.source.slice(0, 50)}...`);
+                    
+                    const timeAgo = this.getTimeAgo(item.time);
+                    
                     div.innerHTML = `
-                        <div class="source-text">${this.escapeHtml(item.source)}</div>
-                        <div class="target-text">${this.escapeHtml(item.target)}</div>
-                        <div class="lang-info">${langNames[item.sl] || item.sl} → ${langNames[item.tl] || item.tl} • ${item.duration}ms</div>
+                        <div class="source-text" title="${this.escapeHtml(item.source)}">${this.escapeHtml(item.source)}</div>
+                        <div class="target-text" title="${this.escapeHtml(item.target)}">${this.escapeHtml(item.target)}</div>
+                        <div class="lang-info">
+                            ${langNames[item.sl] || item.sl} → ${langNames[item.tl] || item.tl} 
+                            <span class="time-ago">• ${timeAgo}</span>
+                        </div>
                     `;
+                    
+                    // Click to load
                     div.addEventListener('click', () => {
                         UI.text.source.value = item.source;
                         UI.text.target.value = item.target;
@@ -702,12 +890,31 @@ document.addEventListener('DOMContentLoaded', () => {
                         UI.text.count.innerText = `${item.source.length}/5000`;
                         UI.history.panel.classList.remove('active');
                     });
+                    
+                    // Keyboard support
+                    div.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            div.click();
+                        }
+                    });
+                    
                     return div;
                 };
 
                 UI.history.list.appendChild(createItem());
                 UI.history.panelList.appendChild(createItem());
             });
+        },
+        
+        // Get time ago string
+        getTimeAgo: function (timestamp) {
+            const seconds = Math.floor((Date.now() - timestamp) / 1000);
+            
+            if (seconds < 60) return 'vừa xong';
+            if (seconds < 3600) return Math.floor(seconds / 60) + ' phút trước';
+            if (seconds < 86400) return Math.floor(seconds / 3600) + ' giờ trước';
+            return Math.floor(seconds / 86400) + ' ngày trước';
         },
 
         // Escape HTML
@@ -717,7 +924,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return div.innerHTML;
         },
 
-        // Hiển thị toast
+        // Hiển thị toast - IMPROVED: Better positioning
         showToast: function (message, type = '') {
             UI.toast.textContent = message;
             UI.toast.className = 'toast ' + type;

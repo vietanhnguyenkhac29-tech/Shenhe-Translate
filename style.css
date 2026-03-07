@@ -2,11 +2,20 @@
 :root {
     --primary-color: #6EB6C7;      /* Xanh băng giá */
     --primary-dark: #5AA0B0;       /* Xanh đậm hơn khi hover */
+    --primary-light: #8ED0E2;      /* Xanh nhạt */
     --accent-red: #D32F2F;         /* Đỏ dây tết */
+    --accent-gold: #D4AF37;        /* Vàng kim */
     --text-dark: #2C3E50;
+    --text-light: #f0f8ff;
     --glass-bg: rgba(255, 255, 255, 0.85);
     --glass-border: rgba(255, 255, 255, 0.5);
     --bg-gradient: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+    --shadow-sm: 0 2px 8px rgba(0,0,0,0.1);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.15);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,0.2);
+    --transition-fast: 0.15s ease;
+    --transition-normal: 0.3s ease;
+    --transition-slow: 0.5s ease;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -751,4 +760,200 @@ body.dark-mode input[type="text"] {
         font-size: 1rem;
         padding: 5px;
     }
+}
+
+/* --- 10. IMPROVEMENTS: TOOLTIPS --- */
+[title] {
+    position: relative;
+}
+
+/* Tooltip styles */
+[data-tooltip] {
+    position: relative;
+}
+
+[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%) translateY(-8px);
+    background: var(--text-dark);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s ease;
+    z-index: 1000;
+    pointer-events: none;
+    box-shadow: var(--shadow-md);
+}
+
+[data-tooltip]:hover::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(-4px);
+}
+
+/* --- 11. IMPROVEMENTS: ANIMATIONS --- */
+
+/* Button press animation */
+button:active {
+    transform: scale(0.95);
+}
+
+/* Loading spinner */
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.fa-spin-custom {
+    animation: spin 1s linear infinite;
+}
+
+/* Shake animation for errors */
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+    20%, 40%, 60%, 80% { transform: translateX(5px); }
+}
+
+.shake {
+    animation: shake 0.5s ease-in-out;
+}
+
+/* Glow effect for translate button */
+@keyframes glow {
+    0%, 100% { box-shadow: 0 0 5px rgba(110, 182, 199, 0.4); }
+    50% { box-shadow: 0 0 20px rgba(110, 182, 199, 0.8); }
+}
+
+.big-btn:active {
+    transform: scale(0.98) translateY(0);
+}
+
+/* Improved glass effect */
+.glass-box {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.9) 0%, 
+        rgba(255, 255, 255, 0.7) 100%);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+
+/* Improved avatar hover */
+.shenhe-avatar {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.shenhe-avatar:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 25px rgba(110, 182, 199, 0.8);
+}
+
+/* --- 12. IMPROVEMENTS: FOCUS STATES --- */
+button:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+input:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* --- 13. IMPROVEMENTS: DISABLED STATES --- */
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+/* --- 14. IMPROVEMENTS: SCROLLBAR --- */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.05);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--primary-color);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--primary-dark);
+}
+
+/* --- 15. IMPROVEMENTS: IMAGE PREVIEW --- */
+#imagePreview {
+    max-width: 100%;
+    max-height: 300px;
+    border-radius: 12px;
+    box-shadow: var(--shadow-md);
+    object-fit: contain;
+}
+
+#imagePreviewContainer {
+    text-align: center;
+    padding: 20px;
+}
+
+#imagePreviewContainer .status-text {
+    margin-top: 15px;
+    font-size: 0.9rem;
+    color: var(--text-dark);
+}
+
+/* --- 16. IMPROVEMENTS: URL INPUT --- */
+.url-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.url-input-group input {
+    width: 100%;
+    padding: 14px 18px;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    font-size: 1rem;
+    background: rgba(255, 255, 255, 0.6);
+    transition: all 0.3s ease;
+}
+
+.url-input-group input:focus {
+    border-color: var(--primary-color);
+    background: white;
+    box-shadow: 0 0 0 3px rgba(110, 182, 199, 0.2);
+}
+
+body.dark-mode .url-input-group input {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+body.dark-mode .url-input-group input:focus {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* --- 17. IMPROVEMENTS: TIME AGO --- */
+.time-ago {
+    font-size: 0.65rem;
+    color: #999;
+}
+
+/* --- 18. IMPROVEMENTS: INSTALL APP BUTTON --- */
+#installAppBtn {
+    animation: pulse-glow 2s infinite;
+}
+
+@keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 5px rgba(110, 182, 199, 0.4); }
+    50% { box-shadow: 0 0 15px rgba(110, 182, 199, 0.7); }
 }
