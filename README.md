@@ -4,7 +4,7 @@
 
 ![Shenhe Translate Banner](./z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg)
 
-[![Website](https://img.shields.io/badge/🌐_Truy_cập_Website-Shenhe_Translate-6EB6C7?style=for-the-badge&logo=google-translate)](https://translate.google.com)
+[![Website](https://img.shields.io/badge/🌐_Truy_cập_Website-Shenhe_Translate-6EB6C7?style=for-the-badge&logo=google-translate)](https://vietanhnguyenkhac29-tech.github.io/Shenhe-Translate/)
 [![License](https://img.shields.io/badge/License-MIT-orange?style=for-the-badge)](LICENSE)
 [![Status](https://img.shields.io/badge/Trạng_Thái-Đang_Phát_Triển-success?style=for-the-badge)](#)
 [![Language](https://img.shields.io/badge/Ngôn_ngữ-HTML5_CSS3_JS-blue?style=for-the-badge)](https://developer.mozilla.org/en-US/docs/Web/HTML)
