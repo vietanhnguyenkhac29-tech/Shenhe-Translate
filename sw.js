@@ -1,12 +1,14 @@
 // Service Worker for Shenhe Translate PWA
 const CACHE_NAME = 'shenhe-translate-v1';
+const BASE_PATH = '/Shenhe-Translate/';
+
 const ASSETS_TO_CACHE = [
-    '/',
-    '/index.html',
-    '/style.css',
-    '/script.js',
-    '/manifest.json',
-    '/z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg',
+    BASE_PATH,
+    BASE_PATH + 'index.html',
+    BASE_PATH + 'style.css',
+    BASE_PATH + 'script.js',
+    BASE_PATH + 'manifest.json',
+    BASE_PATH + 'z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg',
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
     'https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;600&display=swap',
     'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
@@ -77,7 +79,7 @@ self.addEventListener('fetch', (event) => {
                     .catch(() => {
                         // Return offline page for navigation requests
                         if (event.request.mode === 'navigate') {
-                            return caches.match('/index.html');
+                            return caches.match(BASE_PATH + 'index.html');
                         }
                     });
             })
@@ -90,4 +92,3 @@ self.addEventListener('message', (event) => {
         self.skipWaiting();
     }
 });
-
