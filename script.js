@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-    
+
     // --- 1. KHAI BÁO CÁC PHẦN TỬ GIAO DIỆN (DOM Elements) ---
     const UI = {
         text: {
@@ -92,13 +92,13 @@ document.addEventListener('DOMContentLoaded', () => {
         aiMode: false,
         historyPinned: false
     };
-    
+
     // State
     let autoTranslate = false;
     let translationHistory = JSON.parse(localStorage.getItem('shenheHistory')) || [];
     let recognition = null;
     let translateTimeout = null;
-    
+
     // Translation stats
     let translationStats = JSON.parse(localStorage.getItem('shenheStats')) || {
         totalTranslations: 0
@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const App = {
         // Hàm khởi chạy ban đầu
-        init: function() {
+        init: function () {
             this.loadSettings();
             this.setupTabs();
             this.setupTranslation();
@@ -124,17 +124,17 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Load settings
-        loadSettings: function() {
+        loadSettings: function () {
             // Apply dark mode
             if (settings.darkMode) {
                 document.body.classList.add('dark-mode');
                 UI.settings.darkMode.checked = true;
             }
-            
+
             // Apply auto translate
             autoTranslate = settings.autoTranslate;
             UI.settings.autoTranslate.checked = settings.autoTranslate;
-            
+
             // Apply speech
             UI.settings.speech.checked = settings.speech;
 
@@ -154,40 +154,40 @@ document.addEventListener('DOMContentLoaded', () => {
                 UI.btn.pinHistory.classList.add('pinned');
                 UI.history.panel.classList.add('active');
             }
-            
+
             // Update translation count
             this.updateTranslationCount();
         },
 
         // Save settings
-        saveSettings: function() {
+        saveSettings: function () {
             localStorage.setItem('shenheSettings', JSON.stringify(settings));
         },
 
         // Xử lý chuyển đổi Tab (Văn bản <-> Ảnh <-> Web)
-        setupTabs: function() {
+        setupTabs: function () {
             UI.tabs.buttons.forEach(btn => {
                 btn.addEventListener('click', () => {
                     UI.tabs.buttons.forEach(b => b.classList.remove('active'));
                     UI.tabs.panels.forEach(p => p.classList.remove('active'));
-                    
+
                     btn.classList.add('active');
                     const tabId = btn.getAttribute('data-tab');
-                    
-                    if(tabId === 'text') document.getElementById('textPanel').classList.add('active');
-                    if(tabId === 'image') document.getElementById('imagePanel').classList.add('active');
-                    if(tabId === 'website') document.getElementById('websitePanel').classList.add('active');
+
+                    if (tabId === 'text') document.getElementById('textPanel').classList.add('active');
+                    if (tabId === 'image') document.getElementById('imagePanel').classList.add('active');
+                    if (tabId === 'website') document.getElementById('websitePanel').classList.add('active');
                 });
             });
         },
 
         // Xử lý Dịch Văn Bản (Gọi API Google)
-        performTranslation: async function(inputText = null) {
+        performTranslation: async function (inputText = null) {
             const text = inputText || UI.text.source.value.trim();
             if (!text) return;
 
             UI.text.loader.style.display = "flex";
-            
+
             try {
                 const sl = UI.lang.source.value;
                 const tl = UI.lang.target.value;
@@ -206,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const detectedLang = data[2] || sl;
 
                 UI.text.target.value = result;
-                
+
                 // Hiển thị ngôn ngữ được phát hiện
                 if (sl === 'auto' && detectedLang && detectedLang !== 'auto') {
                     UI.lang.detected.textContent = `📢 Phát hiện: ${langNames[detectedLang] || detectedLang}`;
@@ -214,10 +214,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // Lưu vào lịch sử
                 this.addToHistory(text, result, sl === 'auto' ? detectedLang : sl, tl, translateTime);
-                
+
                 // Tăng số lượng dịch
                 this.incrementTranslationCount();
-                
+
                 // Chuyển về tab text nếu đang ở tab khác
                 if (document.querySelector('.tab-btn[data-tab="image"]').classList.contains('active') ||
                     document.querySelector('.tab-btn[data-tab="website"]').classList.contains('active')) {
@@ -235,14 +235,14 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         },
 
-        setupTranslation: function() {
+        setupTranslation: function () {
             UI.btn.translate.addEventListener('click', () => this.performTranslation());
-            
+
             // Đếm ký tự khi nhập
             UI.text.source.addEventListener('input', () => {
                 const length = UI.text.source.value.length;
                 UI.text.count.innerText = `${length}/5000`;
-                
+
                 // Cảnh báo giới hạn ký tự
                 UI.text.count.classList.remove('char-warning', 'char-error');
                 if (length > 4500) {
@@ -262,9 +262,9 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Xử lý Quét chữ từ Ảnh (AI OCR)
-        setupImageOCR: function() {
+        setupImageOCR: function () {
             UI.image.dropZone.addEventListener('click', () => UI.image.input.click());
-            
+
             UI.image.input.addEventListener('change', async (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
@@ -273,9 +273,9 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Xử lý kéo thả ảnh
-        setupDragDrop: function() {
+        setupDragDrop: function () {
             const dropZone = UI.image.dropZone;
-            
+
             ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
                 dropZone.addEventListener(eventName, (e) => {
                     e.preventDefault();
@@ -303,13 +303,13 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         },
 
-        processImage: async function(file) {
+        processImage: async function (file) {
             UI.image.preview.src = URL.createObjectURL(file);
             UI.image.container.style.display = "block";
             UI.image.status.innerText = "❄️ Shenhe đang đọc chữ...";
 
             const langMap = {
-                'vi': 'vie', 'en': 'eng', 'zh-CN': 'chi_sim', 
+                'vi': 'vie', 'en': 'eng', 'zh-CN': 'chi_sim',
                 'ja': 'jpn', 'ko': 'kor', 'fr': 'fra', 'de': 'deu',
                 'es': 'spa', 'ru': 'rus', 'th': 'tha', 'ar': 'ara',
                 'hi': 'hin', 'auto': 'eng'
@@ -330,7 +330,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Xử lý Dịch Website
-        setupWebTranslate: function() {
+        setupWebTranslate: function () {
             UI.web.btn.addEventListener('click', () => {
                 let url = UI.web.url.value.trim();
                 if (!url) {
@@ -338,7 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
                 if (!url.startsWith('http')) url = 'https://' + url;
-                
+
                 const link = `https://translate.google.com/translate?sl=${UI.lang.source.value}&tl=${UI.lang.target.value}&u=${encodeURIComponent(url)}`;
                 window.open(link, '_blank');
                 this.showToast('🌐 Đang mở Google Translate...', 'success');
@@ -346,7 +346,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Xử lý giọng nói (Speech-to-Text)
-        setupVoiceInput: function() {
+        setupVoiceInput: function () {
             if (!settings.speech) {
                 UI.btn.voiceInput.style.display = 'none';
                 return;
@@ -399,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
             recognition.onerror = (event) => {
                 console.error('Speech recognition error:', event.error);
                 let errorMsg = '❌ Lỗi nhận dạng giọng nói';
-                
+
                 if (event.error === 'not-allowed') {
                     errorMsg = '❌ Vui lòng cho phép truy cập microphone!';
                 } else if (event.error === 'no-speech') {
@@ -407,7 +407,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 } else if (event.error === 'network') {
                     errorMsg = '❌ Lỗi mạng';
                 }
-                
+
                 this.showToast(errorMsg, 'error');
             };
 
@@ -430,7 +430,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Keyboard shortcuts
-        setupKeyboardShortcuts: function() {
+        setupKeyboardShortcuts: function () {
             UI.text.source.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                     e.preventDefault();
@@ -440,7 +440,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Các tiện ích phụ
-        setupUtilities: function() {
+        setupUtilities: function () {
             // Đổi ngôn ngữ
             UI.lang.swapBtn.addEventListener('click', () => {
                 const sourceVal = UI.lang.source.value;
@@ -456,22 +456,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 } else {
                     UI.lang.source.value = targetVal === 'auto' ? 'vi' : targetVal;
                     UI.lang.target.value = sourceVal;
-                    
+
                     const txt = UI.text.source.value;
                     UI.text.source.value = UI.text.target.value;
                     UI.text.target.value = txt;
                 }
-                
+
                 if (UI.text.source.value.trim()) {
                     this.performTranslation();
                 }
-                
+
                 this.showToast('🔄 Đã đảo ngược ngôn ngữ', 'success');
             });
 
             // Copy
             UI.btn.copy.addEventListener('click', () => {
-                if(UI.text.target.value) {
+                if (UI.text.target.value) {
                     navigator.clipboard.writeText(UI.text.target.value);
                     this.showToast('📋 Đã sao chép!', 'success');
                 }
@@ -505,7 +505,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const speak = (text, lang) => {
                 if (!text || !settings.speech) return;
                 const u = new SpeechSynthesisUtterance(text);
-                
+
                 const langMap = {
                     'vi': 'vi-VN', 'en': 'en-US', 'zh-CN': 'zh-CN',
                     'ja': 'ja-JP', 'ko': 'ko-KR', 'fr': 'fr-FR',
@@ -513,11 +513,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     'th': 'th-TH', 'ar': 'ar-SA', 'hi': 'hi-IN',
                     'auto': 'vi-VN'
                 };
-                
+
                 u.lang = langMap[lang] || 'vi-VN';
                 window.speechSynthesis.speak(u);
             };
-            
+
             UI.btn.speakSource.addEventListener('click', () => speak(UI.text.source.value, UI.lang.source.value));
             UI.btn.speakTarget.addEventListener('click', () => speak(UI.text.target.value, UI.lang.target.value));
 
@@ -531,7 +531,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Settings Panel
-        setupSettings: function() {
+        setupSettings: function () {
             // Open settings
             UI.btn.settings.addEventListener('click', () => {
                 UI.settings.panel.classList.toggle('active');
@@ -598,26 +598,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
             });
 
-        // Close panels when clicking outside (respect pinned state)
-        document.addEventListener('click', (e) => {
-            const isPinned = settings.historyPinned;
-            
-            if (!UI.settings.panel.contains(e.target) && 
-                !UI.btn.settings.contains(e.target) &&
-                !UI.history.panel.contains(e.target) &&
-                !UI.btn.historyToggle.contains(e.target)) {
-                UI.settings.panel.classList.remove('active');
-                
-                // Only close history panel if not pinned
-                if (!isPinned) {
-                    UI.history.panel.classList.remove('active');
+            // Close panels when clicking outside (respect pinned state)
+            document.addEventListener('click', (e) => {
+                const isPinned = settings.historyPinned;
+
+                if (!UI.settings.panel.contains(e.target) &&
+                    !UI.btn.settings.contains(e.target) &&
+                    !UI.history.panel.contains(e.target) &&
+                    !UI.btn.historyToggle.contains(e.target)) {
+                    UI.settings.panel.classList.remove('active');
+
+                    // Only close history panel if not pinned
+                    if (!isPinned) {
+                        UI.history.panel.classList.remove('active');
+                    }
                 }
-            }
-        });
+            });
         },
 
         // History Panel
-        setupHistoryPanel: function() {
+        setupHistoryPanel: function () {
             // Open history
             UI.btn.historyToggle.addEventListener('click', () => {
                 UI.history.panel.classList.toggle('active');
@@ -633,11 +633,11 @@ document.addEventListener('DOMContentLoaded', () => {
             UI.btn.pinHistory.addEventListener('click', () => {
                 UI.btn.pinHistory.classList.toggle('pinned');
                 const isPinned = UI.btn.pinHistory.classList.contains('pinned');
-                
+
                 // Save pin state
                 settings.historyPinned = isPinned;
                 this.saveSettings();
-                
+
                 this.showToast(isPinned ? '📌 Đã ghim lịch sử' : '📌 Đã bỏ ghim lịch sử', 'success');
             });
 
@@ -651,7 +651,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Thêm vào lịch sử
-        addToHistory: function(source, target, sl, tl, time) {
+        addToHistory: function (source, target, sl, tl, time) {
             const item = {
                 source,
                 target,
@@ -660,7 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 time: Date.now(),
                 duration: time
             };
-            
+
             const exists = translationHistory.some(h => h.source === source && h.target === target);
             if (!exists) {
                 translationHistory.unshift(item);
@@ -673,11 +673,11 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Hiển thị lịch sử
-        renderHistory: function() {
+        renderHistory: function () {
             // Clear both lists
             UI.history.list.innerHTML = '';
             UI.history.panelList.innerHTML = '';
-            
+
             if (translationHistory.length === 0) {
                 const emptyMsg = '<p style="text-align:center;color:#888;font-size:0.8rem">Chưa có lịch sử dịch</p>';
                 UI.history.list.innerHTML = emptyMsg;
@@ -711,25 +711,25 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Escape HTML
-        escapeHtml: function(text) {
+        escapeHtml: function (text) {
             const div = document.createElement('div');
             div.textContent = text;
             return div.innerHTML;
         },
 
         // Hiển thị toast
-        showToast: function(message, type = '') {
+        showToast: function (message, type = '') {
             UI.toast.textContent = message;
             UI.toast.className = 'toast ' + type;
             UI.toast.classList.add('show');
-            
+
             setTimeout(() => {
                 UI.toast.classList.remove('show');
             }, 3000);
         },
 
         // Cập nhật số lượng dịch
-        updateTranslationCount: function() {
+        updateTranslationCount: function () {
             const countElement = document.getElementById('translationCount');
             if (countElement) {
                 countElement.textContent = translationStats.totalTranslations;
@@ -737,7 +737,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         // Tăng số lượng dịch
-        incrementTranslationCount: function() {
+        incrementTranslationCount: function () {
             translationStats.totalTranslations++;
             localStorage.setItem('shenheStats', JSON.stringify(translationStats));
             this.updateTranslationCount();
@@ -746,11 +746,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- 3. KHỞI ĐỘNG ỨNG DỤNG ---
     App.init();
-    
+
     // Register Service Worker for PWA
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/Shenhe-Translate/sw.js')
+            navigator.serviceWorker.register('./sw.js')
                 .then(reg => console.log('Service Worker registered:', reg.scope))
                 .catch(err => console.log('Service Worker registration failed:', err));
         });
