@@ -1,47 +1,46 @@
 /* ==========================================================================
-   Shenhe Translate — In-Place Image Translation Engine (v6)
-   - Lọc nhiễu OCR thông minh (word-level trimming, text quality heuristic,
-     khử chồng lấp bbox) giúp không vẽ hộp rác che kín ảnh minh họa/anime.
-   - Vẽ <canvas> 2 lớp (Pass 1: nền vá bo góc, Pass 2: chữ) để không bao giờ
-     bị hộp dòng dưới che cụt chữ dòng trên.
-   - Cho phép đổi mức lọc (Chặt / Vừa / Tất cả) & bật-tắt từng dòng OCR tức thì!
+   Shenhe Translate — In-Place Image Translation Engine (v7)
+   - Dùng Tesseract PSM.SPARSE_TEXT (11) + tiền xử lý tương phản để bắt trọn
+     cả chữ trong bóng thoại truyện tranh, meme, ảnh chụp nhiều vùng rời rạc.
+   - Khi sourceLang = 'auto', tự dùng gói 'eng+vie' để đọc đúng tiếng Việt có dấu
+     lẫn tiếng Anh (thay vì chỉ 'eng' làm mất dấu tiếng Việt).
+   - Gom các dòng gần nhau trong cùng 1 bóng thoại / đoạn văn thành 1 CÂU HOÀN CHỈNH
+     trước khi dịch (giống Google Lens), hết hẳn lỗi dịch vụn gãy nghĩa từng dòng!
+   - Vẽ <canvas> 2 lớp: vá nền ôm sát từng dòng gốc (không mất viền bóng thoại)
+     rồi in bản dịch mượt mà, căn giữa trong khung bóng thoại.
    ========================================================================== */
 (function () {
     'use strict';
 
     const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
-    const BATCH_MAX_LINES = 25;
-    const BATCH_CHUNK_LINES = 10;
-    const BATCH_MAX_CHARS = 1400;
-    const MAX_PER_LINE_FALLBACK = 30;
     const PATCH_ALPHA = 1;
     const PATCH_PAD = 4;
     const FONT_FAMILY = "'Inter', 'Segoe UI', 'Roboto', 'Noto Sans', Arial, sans-serif";
 
     const FILTER_PROFILES = {
         strict: {
-            minLineConf: 60,
-            minWordConf: 48,
-            minContentRatio: 0.72,
-            maxNoiseRatio: 0.14,
+            minLineConf: 50,
+            minWordConf: 40,
+            minContentRatio: 0.65,
+            maxNoiseRatio: 0.2,
             requireRealWord: true,
-            maxWideLowConfWidthRatio: 0.58,
-            wideConfThreshold: 76,
-            overlapIoUThreshold: 0.32
+            maxWideLowConfWidthRatio: 0.72,
+            wideConfThreshold: 68,
+            overlapIoUThreshold: 0.35
         },
         balanced: {
-            minLineConf: 44,
-            minWordConf: 34,
-            minContentRatio: 0.58,
-            maxNoiseRatio: 0.24,
+            minLineConf: 36,
+            minWordConf: 28,
+            minContentRatio: 0.52,
+            maxNoiseRatio: 0.28,
             requireRealWord: true,
-            maxWideLowConfWidthRatio: 0.85,
-            wideConfThreshold: 62,
+            maxWideLowConfWidthRatio: 0.88,
+            wideConfThreshold: 55,
             overlapIoUThreshold: 0.45
         },
         all: {
-            minLineConf: 22,
-            minWordConf: 15,
+            minLineConf: 20,
+            minWordConf: 14,
             minContentRatio: 0.35,
             maxNoiseRatio: 0.5,
             requireRealWord: false,
@@ -52,29 +51,17 @@
     };
 
     const HAS_CONTENT_RE = (() => {
-        try {
-            return new RegExp('[\\p{L}\\p{N}]', 'u');
-        } catch {
-            return /[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff\u0e00-\u0e7f\u0600-\u06ff\u0900-\u097f]/;
-        }
+        try { return new RegExp('[\\p{L}\\p{N}]', 'u'); }
+        catch { return /[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/; }
     })();
-
     const LETTER_RE = (() => {
-        try {
-            return new RegExp('\\p{L}', 'gu');
-        } catch {
-            return /[A-Za-z\u00C0-\u024F\u1E00-\u1EFF\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff\u0e00-\u0e7f\u0600-\u06ff\u0900-\u097f]/g;
-        }
+        try { return new RegExp('\\p{L}', 'gu'); }
+        catch { return /[A-Za-z\u00C0-\u024F\u1E00-\u1EFF\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g; }
     })();
-
     const CONTENT_CHAR_RE = (() => {
-        try {
-            return new RegExp('[\\p{L}\\p{N}]', 'gu');
-        } catch {
-            return /[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff\u0e00-\u0e7f\u0600-\u06ff\u0900-\u097f]/g;
-        }
+        try { return new RegExp('[\\p{L}\\p{N}]', 'gu'); }
+        catch { return /[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g; }
     })();
-
     const CJK_RE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0e00-\u0e7f]/;
     const NOISE_CHAR_RE = /[|\\/=_\-~^*<>`;:"'[\]{}]/g;
 
@@ -86,14 +73,13 @@
     let currentImg = null;
     let currentImageData = null;
     let lastOcrData = null;
-    let currentItems = []; // { bbox, src, translated, enabled, confidence }
+    let lastOcrScale = 1;
+    let currentRegions = []; // { lines[], bbox, src, translated, enabled, confidence }
     const translationCache = new Map();
     let dom = null;
 
     // --- TIỆN ÍCH ---
-    function clamp(val, min, max) {
-        return Math.min(max, Math.max(min, val));
-    }
+    const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
     function escapeHtml(text) {
         const div = document.createElement('div');
@@ -101,52 +87,35 @@
         return div.innerHTML;
     }
 
-    function getApp() {
-        return window.ShenheApp || null;
-    }
-
-    function getFilterKey() {
-        const val = dom?.filterSelect?.value || 'strict';
-        return FILTER_PROFILES[val] ? val : 'strict';
-    }
+    const getApp = () => window.ShenheApp || null;
+    const getFilterKey = () => (FILTER_PROFILES[dom?.filterSelect?.value] ? dom.filterSelect.value : 'strict');
 
     function notify(msg, type = '') {
-        const app = getApp();
-        if (app && typeof app.showToast === 'function') {
-            app.showToast(msg, type);
-        }
+        getApp()?.showToast?.(msg, type);
     }
 
     function setProgress(pct, statusText, showBar = true) {
         if (!dom) return;
         if (dom.ocrProgress) dom.ocrProgress.hidden = !showBar;
-        if (dom.ocrProgressBar) {
-            dom.ocrProgressBar.style.width = `${clamp(Math.round(Number(pct) || 0), 0, 100)}%`;
-        }
-        if (dom.ocrStatus && typeof statusText === 'string') {
-            dom.ocrStatus.textContent = statusText;
-        }
+        if (dom.ocrProgressBar) dom.ocrProgressBar.style.width = `${clamp(Math.round(Number(pct) || 0), 0, 100)}%`;
+        if (dom.ocrStatus && typeof statusText === 'string') dom.ocrStatus.textContent = statusText;
     }
 
     function syncActionButtons() {
-        const enabledItems = currentItems.filter((it) => it.enabled);
+        const enabled = currentRegions.filter((r) => r.enabled);
         if (dom?.downloadImageBtn) dom.downloadImageBtn.disabled = !hasImage;
-        if (dom?.sendImageTextBtn) dom.sendImageTextBtn.disabled = enabledItems.length === 0;
+        if (dom?.sendImageTextBtn) dom.sendImageTextBtn.disabled = enabled.length === 0;
     }
 
     function setViewMode(mode) {
         if (!dom) return;
-        const showOriginal = mode === 'original';
-        if (dom.canvas) dom.canvas.hidden = showOriginal;
-        if (dom.originalPreview) dom.originalPreview.hidden = !showOriginal;
-        if (dom.viewOriginalBtn) {
-            dom.viewOriginalBtn.classList.toggle('active', showOriginal);
-            dom.viewOriginalBtn.setAttribute('aria-pressed', String(showOriginal));
-        }
-        if (dom.viewTranslatedBtn) {
-            dom.viewTranslatedBtn.classList.toggle('active', !showOriginal);
-            dom.viewTranslatedBtn.setAttribute('aria-pressed', String(!showOriginal));
-        }
+        const showOrig = mode === 'original';
+        if (dom.canvas) dom.canvas.hidden = showOrig;
+        if (dom.originalPreview) dom.originalPreview.hidden = !showOrig;
+        dom.viewOriginalBtn?.classList.toggle('active', showOrig);
+        dom.viewOriginalBtn?.setAttribute('aria-pressed', String(showOrig));
+        dom.viewTranslatedBtn?.classList.toggle('active', !showOrig);
+        dom.viewTranslatedBtn?.setAttribute('aria-pressed', String(!showOrig));
     }
 
     function revokeCurrentUrl() {
@@ -171,7 +140,8 @@
         currentImg = null;
         currentImageData = null;
         lastOcrData = null;
-        currentItems = [];
+        lastOcrScale = 1;
+        currentRegions = [];
         translationCache.clear();
 
         if (!dom) return;
@@ -196,14 +166,10 @@
         syncActionButtons();
     }
 
-    // --- NẠP ẢNH ---
     function loadImageElement(src) {
         return new Promise((resolve, reject) => {
             const img = new Image();
-            img.onload = () => {
-                if (img.naturalWidth > 0 && img.naturalHeight > 0) resolve(img);
-                else reject(new Error('Kích thước ảnh không hợp lệ'));
-            };
+            img.onload = () => (img.naturalWidth > 0 && img.naturalHeight > 0 ? resolve(img) : reject(new Error('Kích thước ảnh không hợp lệ')));
             img.onerror = () => reject(new Error('Không thể giải mã tệp ảnh'));
             img.src = src;
         });
@@ -216,89 +182,155 @@
         const offCtx = off.getContext('2d', { willReadFrequently: true });
         if (!offCtx) return null;
         offCtx.drawImage(img, 0, 0, off.width, off.height);
-        try {
-            return offCtx.getImageData(0, 0, off.width, off.height);
-        } catch {
-            return null;
-        }
+        try { return offCtx.getImageData(0, 0, off.width, off.height); }
+        catch { return null; }
     }
 
-    // --- BỘ LỌC CHẤT LƯỢNG OCR & KHỬ CHỒNG LẤP BBOX ---
+    // Tiền xử lý riêng bản copy để Tesseract đọc rõ chữ truyện tranh/chữ màu/nền sáng
+    function buildPreprocessedCanvas(img) {
+        const natW = img.naturalWidth;
+        const natH = img.naturalHeight;
+        const maxSide = Math.max(natW, natH);
+        const scale = maxSide < 1100 ? Math.min(1.6, 1200 / Math.max(1, maxSide)) : (maxSide > 2200 ? 2200 / maxSide : 1);
+
+        const w = Math.max(1, Math.round(natW * scale));
+        const h = Math.max(1, Math.round(natH * scale));
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        try {
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+                const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                // Tăng nhẹ tương phản quanh ngưỡng sáng để chữ comic nổi rõ hơn
+                const enhanced = clamp((gray - 135) * 1.35 + 145, 0, 255);
+                d[i] = enhanced;
+                d[i + 1] = enhanced;
+                d[i + 2] = enhanced;
+                d[i + 3] = 255;
+            }
+            ctx.putImageData(imgData, 0, 0);
+        } catch {
+            // Giữ ảnh gốc scale nếu không đọc được pixel
+        }
+        return { canvas: c, scale };
+    }
+
+    function resolveOcrLang(app) {
+        const sl = app?.getSourceLang?.() || 'auto';
+        // Khi người dùng để 'auto', dùng kết hợp Anh + Việt để đọc đúng dấu tiếng Việt lẫn tiếng Anh!
+        if (sl === 'auto') return 'eng+vie';
+        return app?.getOcrLang?.() || 'eng';
+    }
+
+    async function runTesseract(inputCanvas, ocrLang, onProgress) {
+        // Ưu tiên createWorker với PSM.SPARSE_TEXT (11) để bắt trọn chữ rải rác trên truyện tranh/meme
+        if (typeof Tesseract.createWorker === 'function') {
+            let worker = null;
+            try {
+                worker = await Tesseract.createWorker(ocrLang, 1, {
+                    logger: (msg) => onProgress?.(msg)
+                });
+                if (typeof worker.setParameters === 'function') {
+                    await worker.setParameters({
+                        tessedit_pageseg_mode: '11', // SPARSE_TEXT
+                        preserve_interword_spaces: '1'
+                    });
+                }
+                return await worker.recognize(inputCanvas);
+            } catch (workerErr) {
+                console.warn('createWorker fallback sang recognize:', workerErr);
+            } finally {
+                if (worker && typeof worker.terminate === 'function') {
+                    worker.terminate().catch(() => {});
+                }
+            }
+        }
+        return Tesseract.recognize(inputCanvas, ocrLang, {
+            logger: (msg) => onProgress?.(msg)
+        });
+    }
+
+    // --- LỌC NHIỄU DÒNG & WORD ---
     function collectRawLines(data) {
         if (Array.isArray(data?.lines) && data.lines.length > 0) return data.lines;
         const flattened = [];
-        const blocks = Array.isArray(data?.blocks) ? data.blocks : [];
-        for (const block of blocks) {
-            const paragraphs = Array.isArray(block?.paragraphs) ? block.paragraphs : [];
-            for (const para of paragraphs) {
-                const lines = Array.isArray(para?.lines) ? para.lines : [];
-                for (const line of lines) flattened.push(line);
+        for (const block of data?.blocks || []) {
+            for (const para of block?.paragraphs || []) {
+                for (const line of para?.lines || []) flattened.push(line);
             }
         }
         return flattened;
     }
 
-    function isValidBbox(bbox, imgW, imgH) {
+    function scaleBbox(bbox, scale, imgW, imgH) {
+        const inv = 1 / (scale || 1);
+        return {
+            x0: clamp(bbox.x0 * inv, 0, imgW),
+            y0: clamp(bbox.y0 * inv, 0, imgH),
+            x1: clamp(bbox.x1 * inv, 0, imgW),
+            y1: clamp(bbox.y1 * inv, 0, imgH)
+        };
+    }
+
+    function isValidRawBbox(bbox) {
         if (!bbox) return false;
         const { x0, y0, x1, y1 } = bbox;
-        if (![x0, y0, x1, y1].every((v) => typeof v === 'number' && Number.isFinite(v))) {
-            return false;
-        }
-        const cx0 = clamp(x0, 0, imgW);
-        const cy0 = clamp(y0, 0, imgH);
-        const cx1 = clamp(x1, 0, imgW);
-        const cy1 = clamp(y1, 0, imgH);
-        return cx1 - cx0 >= 8 && cy1 - cy0 >= 8;
+        return [x0, y0, x1, y1].every((v) => typeof v === 'number' && Number.isFinite(v)) && (x1 - x0 >= 6) && (y1 - y0 >= 8);
+    }
+
+    function isGoodWord(word, profile) {
+        const t = String(word?.text ?? '').trim();
+        if (!t || !HAS_CONTENT_RE.test(t)) return false;
+        const conf = typeof word?.confidence === 'number' ? word.confidence : 100;
+        if (conf < profile.minWordConf) return false;
+        const noSpace = t.replace(/\s+/g, '');
+        const noise = (noSpace.match(NOISE_CHAR_RE) || []).length;
+        if (noise > 0 && noise / noSpace.length >= 0.55) return false;
+        return true;
     }
 
     function evaluateTextQuality(text, profile) {
         const noSpace = text.replace(/\s+/g, '');
         if (!noSpace) return { ok: false, score: 0 };
+        const contentCount = (noSpace.match(CONTENT_CHAR_RE) || []).length;
+        const noiseCount = (noSpace.match(NOISE_CHAR_RE) || []).length;
+        const letterCount = (noSpace.match(LETTER_RE) || []).length;
 
-        const contentMatches = noSpace.match(CONTENT_CHAR_RE) || [];
-        const noiseMatches = noSpace.match(NOISE_CHAR_RE) || [];
-        const letterMatches = noSpace.match(LETTER_RE) || [];
-
-        const contentRatio = contentMatches.length / noSpace.length;
-        const noiseRatio = noiseMatches.length / noSpace.length;
-
-        if (contentRatio < profile.minContentRatio) return { ok: false, score: 0 };
-        if (noiseRatio > profile.maxNoiseRatio) return { ok: false, score: 0 };
+        const contentRatio = contentCount / noSpace.length;
+        const noiseRatio = noiseCount / noSpace.length;
+        if (contentRatio < profile.minContentRatio || noiseRatio > profile.maxNoiseRatio) {
+            return { ok: false, score: 0 };
+        }
 
         if (profile.requireRealWord && !CJK_RE.test(text)) {
             const words = text.split(/\s+/).filter(Boolean);
-            const realWords = words.filter((w) => {
-                const letters = w.match(LETTER_RE) || [];
-                return letters.length >= 2;
-            });
-            // Loại bỏ dòng chỉ có 1 ký tự rời rạc như "d M", "a | b" hoặc toàn số vụn
+            const realWords = words.filter((w) => (w.match(LETTER_RE) || []).length >= 2);
             if (realWords.length === 0) return { ok: false, score: 0 };
-            // Với dòng dài nhiều token, tỷ lệ từ rác không được chiếm đa số
-            if (words.length >= 4 && realWords.length / words.length < 0.45) {
-                return { ok: false, score: 0 };
-            }
-            // Không có nguyên âm và không phải viết tắt ngắn (dấu hiệu OCR bịa chữ Latin)
+            if (words.length >= 4 && realWords.length / words.length < 0.45) return { ok: false, score: 0 };
             const latinLong = words.filter((w) => /^[A-Za-z]{4,}$/.test(w));
-            if (latinLong.length >= 2) {
-                const withVowel = latinLong.filter((w) => /[aeiouyAEIOUY]/.test(w));
-                if (withVowel.length === 0) return { ok: false, score: 0 };
+            if (latinLong.length >= 2 && latinLong.filter((w) => /[aeiouyAEIOUY]/.test(w)).length === 0) {
+                return { ok: false, score: 0 };
             }
         }
 
-        const lengthBonus = Math.min(1.2, 0.7 + letterMatches.length * 0.04);
-        const score = Math.max(0.1, contentRatio - noiseRatio) * lengthBonus;
+        const score = Math.max(0.1, contentRatio - noiseRatio) * Math.min(1.25, 0.72 + letterCount * 0.04);
         return { ok: true, score };
     }
 
-    function isGoodWord(word, profile) {
-        const wText = String(word?.text ?? '').trim();
-        if (!wText || !HAS_CONTENT_RE.test(wText)) return false;
-        const wConf = typeof word?.confidence === 'number' ? word.confidence : 100;
-        if (wConf < profile.minWordConf) return false;
-        const noSpace = wText.replace(/\s+/g, '');
-        const noiseCount = (noSpace.match(NOISE_CHAR_RE) || []).length;
-        if (noiseCount > 0 && noiseCount / noSpace.length >= 0.5) return false;
-        return true;
+    function cleanOcrLineText(text) {
+        return String(text || '')
+            .replace(/[|\\]/g, ' ')
+            .replace(/\s+([!?.,:])/g, '$1')
+            .replace(/([!?.])(?=[^\s!?.])/g, '$1 ')
+            .replace(/\s+/g, ' ')
+            .trim();
     }
 
     function bboxArea(b) {
@@ -306,280 +338,220 @@
     }
 
     function intersectionArea(a, b) {
-        const ix0 = Math.max(a.x0, b.x0);
-        const iy0 = Math.max(a.y0, b.y0);
-        const ix1 = Math.min(a.x1, b.x1);
-        const iy1 = Math.min(a.y1, b.y1);
-        if (ix1 <= ix0 || iy1 <= iy0) return 0;
-        return (ix1 - ix0) * (iy1 - iy0);
+        const ix0 = Math.max(a.x0, b.x0), iy0 = Math.max(a.y0, b.y0);
+        const ix1 = Math.min(a.x1, b.x1), iy1 = Math.min(a.y1, b.y1);
+        return ix1 > ix0 && iy1 > iy0 ? (ix1 - ix0) * (iy1 - iy0) : 0;
     }
 
     function suppressOverlaps(candidates, threshold) {
-        // Ưu tiên dòng có điểm confidence * qualityScore cao hơn
         const sorted = [...candidates].sort((a, b) => b.rank - a.rank);
         const kept = [];
-
         for (const cand of sorted) {
             const areaA = bboxArea(cand.bbox);
-            let overlaps = false;
-            for (const other of kept) {
+            const dup = kept.some((other) => {
                 const inter = intersectionArea(cand.bbox, other.bbox);
-                if (inter <= 0) continue;
                 const minArea = Math.min(areaA, bboxArea(other.bbox));
-                if (minArea > 0 && inter / minArea >= threshold) {
-                    overlaps = true;
-                    break;
-                }
-            }
-            if (!overlaps) kept.push(cand);
+                return minArea > 0 && inter / minArea >= threshold;
+            });
+            if (!dup) kept.push(cand);
         }
-
         kept.sort((a, b) => (a.bbox.y0 - b.bbox.y0) || (a.bbox.x0 - b.bbox.x0));
         return kept;
     }
 
-    function extractPositionedLines(data, imgW, imgH, filterKey = 'strict') {
+    function extractPositionedLines(data, scale, imgW, imgH, filterKey) {
         const profile = FILTER_PROFILES[filterKey] || FILTER_PROFILES.strict;
-        const rawLines = collectRawLines(data);
         const candidates = [];
 
-        for (const line of rawLines) {
+        for (const line of collectRawLines(data)) {
             const lineConf = typeof line?.confidence === 'number' ? line.confidence : 100;
             if (lineConf < profile.minLineConf) continue;
 
-            let cleanedText = '';
-            let bbox = null;
+            let text = '';
+            let rawBbox = null;
             let effConf = lineConf;
 
-            // Tỉa bỏ các word rác ở 2 đầu dòng (tóc/nét vẽ bị tưởng nhầm thành |, —, \)
-            // để bbox ôm khít ĐÚNG phần chữ thật thay vì kéo ngang hết cả ảnh!
             if (Array.isArray(line?.words) && line.words.length > 0) {
-                const goodWords = line.words.filter(
-                    (w) => isGoodWord(w, profile) && isValidBbox(w?.bbox, imgW, imgH)
-                );
+                const goodWords = line.words.filter((w) => isGoodWord(w, profile) && isValidRawBbox(w?.bbox));
                 if (goodWords.length === 0) continue;
-                cleanedText = goodWords.map((w) => String(w.text).trim()).join(' ').replace(/\s+/g, ' ').trim();
-                bbox = {
-                    x0: clamp(Math.min(...goodWords.map((w) => w.bbox.x0)), 0, imgW),
-                    y0: clamp(Math.min(...goodWords.map((w) => w.bbox.y0)), 0, imgH),
-                    x1: clamp(Math.max(...goodWords.map((w) => w.bbox.x1)), 0, imgW),
-                    y1: clamp(Math.max(...goodWords.map((w) => w.bbox.y1)), 0, imgH)
+                text = cleanOcrLineText(goodWords.map((w) => String(w.text).trim()).join(' '));
+                rawBbox = {
+                    x0: Math.min(...goodWords.map((w) => w.bbox.x0)),
+                    y0: Math.min(...goodWords.map((w) => w.bbox.y0)),
+                    x1: Math.max(...goodWords.map((w) => w.bbox.x1)),
+                    y1: Math.max(...goodWords.map((w) => w.bbox.y1))
                 };
-                const avgWordConf =
-                    goodWords.reduce((s, w) => s + (typeof w.confidence === 'number' ? w.confidence : lineConf), 0) /
-                    goodWords.length;
-                effConf = Math.max(lineConf, avgWordConf);
+                const avgConf = goodWords.reduce((s, w) => s + (typeof w.confidence === 'number' ? w.confidence : lineConf), 0) / goodWords.length;
+                effConf = Math.max(lineConf, avgConf);
             } else {
-                cleanedText = String(line?.text ?? '').replace(/\s+/g, ' ').trim();
-                if (!isValidBbox(line?.bbox, imgW, imgH)) continue;
-                bbox = {
-                    x0: clamp(line.bbox.x0, 0, imgW),
-                    y0: clamp(line.bbox.y0, 0, imgH),
-                    x1: clamp(line.bbox.x1, 0, imgW),
-                    y1: clamp(line.bbox.y1, 0, imgH)
-                };
+                if (!isValidRawBbox(line?.bbox)) continue;
+                text = cleanOcrLineText(line?.text);
+                rawBbox = line.bbox;
             }
 
-            if (!cleanedText || !HAS_CONTENT_RE.test(cleanedText)) continue;
+            if (!text || !HAS_CONTENT_RE.test(text)) continue;
+            const bbox = scaleBbox(rawBbox, scale, imgW, imgH);
+            const w = bbox.x1 - bbox.x0;
+            const h = bbox.y1 - bbox.y0;
+            if (w < 8 || h < 8) continue;
 
-            const wRatio = (bbox.x1 - bbox.x0) / Math.max(1, imgW);
-            const hRatio = (bbox.y1 - bbox.y0) / Math.max(1, imgH);
-            if (wRatio > profile.maxWideLowConfWidthRatio && effConf < profile.wideConfThreshold) {
-                continue;
-            }
-            if (hRatio > 0.34 && cleanedText.length < 18 && filterKey !== 'all') {
-                continue;
-            }
+            // Bỏ các vệt/chữ rác kéo ngang ảnh hoặc chiều cao khổng lồ
+            if (w / Math.max(1, imgW) > profile.maxWideLowConfWidthRatio && effConf < profile.wideConfThreshold) continue;
+            if (h / Math.max(1, imgH) > 0.32 && text.length < 18 && filterKey !== 'all') continue;
 
-            const q = evaluateTextQuality(cleanedText, profile);
+            const q = evaluateTextQuality(text, profile);
             if (!q.ok) continue;
 
-            candidates.push({
-                text: cleanedText,
-                confidence: effConf,
-                bbox,
-                rank: effConf * q.score
-            });
+            candidates.push({ text, confidence: effConf, bbox, rank: effConf * q.score });
         }
 
         return suppressOverlaps(candidates, profile.overlapIoUThreshold);
     }
 
-    // --- DỊCH THEO LÔ ---
-    function extractTranslationResult(res) {
-        if (typeof res === 'string') return { text: res, provider: 'Google', detectedLang: null };
+    // --- GOM CÁC DÒNG THÀNH BÓNG THOẠI / KHỐI CÂU HOÀN CHỈNH ---
+    function unionBbox(boxes) {
         return {
-            text: String(res?.text ?? ''),
-            provider: res?.provider || 'Google',
-            detectedLang: res?.detectedLang || null
+            x0: Math.min(...boxes.map((b) => b.x0)),
+            y0: Math.min(...boxes.map((b) => b.y0)),
+            x1: Math.max(...boxes.map((b) => b.x1)),
+            y1: Math.max(...boxes.map((b) => b.y1))
         };
     }
 
-    function buildLineChunks(lines) {
-        if (lines.length <= BATCH_MAX_LINES) {
-            const joinedLen = lines.reduce((sum, l) => sum + l.text.length + 1, 0);
-            if (joinedLen <= BATCH_MAX_CHARS) return [lines];
-        }
-        const chunks = [];
-        let current = [];
-        let currentLen = 0;
-        for (const line of lines) {
-            const lineLen = line.text.length + 1;
-            if (current.length > 0 && (current.length >= BATCH_CHUNK_LINES || currentLen + lineLen > BATCH_MAX_CHARS)) {
-                chunks.push(current);
-                current = [];
-                currentLen = 0;
-            }
-            current.push(line);
-            currentLen += lineLen;
-        }
-        if (current.length > 0) chunks.push(current);
-        return chunks;
+    function canMergeLines(region, line) {
+        const last = region.lines[region.lines.length - 1];
+        const avgH = region.lines.reduce((s, l) => s + (l.bbox.y1 - l.bbox.y0), 0) / region.lines.length;
+        const lineH = line.bbox.y1 - line.bbox.y0;
+        const maxH = Math.max(avgH, lineH);
+        const minH = Math.min(avgH, lineH);
+
+        // Chiều cao font quá khác nhau (VD tiêu đề to vs chú thích nhỏ) -> không gộp
+        if (maxH > minH * 2.1) return false;
+
+        // Khoảng cách dọc giữa 2 dòng kề nhau trong cùng bóng thoại
+        const vGap = line.bbox.y0 - last.bbox.y1;
+        if (vGap > maxH * 1.35 || vGap < -maxH * 0.65) return false;
+
+        // Kiểm tra căn cột ngang (chồng lấn X hoặc tâm X gần nhau)
+        const rb = region.bbox;
+        const lb = line.bbox;
+        const overlapX = Math.max(0, Math.min(rb.x1, lb.x1) - Math.max(rb.x0, lb.x0));
+        const minW = Math.max(1, Math.min(rb.x1 - rb.x0, lb.x1 - lb.x0));
+        const centerDiff = Math.abs((rb.x0 + rb.x1) / 2 - (lb.x0 + lb.x1) / 2);
+        const maxW = Math.max(rb.x1 - rb.x0, lb.x1 - lb.x0);
+
+        return (overlapX / minW >= 0.28) || (centerDiff <= maxW * 0.45);
     }
 
-    async function translateLinesBatch(lines, sl, tl, signal, onProgress) {
-        const app = getApp();
-        if (!app || typeof app.translateSmart !== 'function') {
-            throw new Error('Không tìm thấy API dịch window.ShenheApp.translateSmart');
-        }
+    function groupLinesIntoRegions(lines) {
+        const sorted = [...lines].sort((a, b) => (a.bbox.y0 - b.bbox.y0) || (a.bbox.x0 - b.bbox.x0));
+        const regions = [];
 
-        const cacheKeyPrefix = `${sl}|${tl}|`;
-        const translatedTexts = new Array(lines.length).fill('');
-        const uncachedIndices = [];
-
-        lines.forEach((line, idx) => {
-            const cached = translationCache.get(cacheKeyPrefix + line.text);
-            if (cached) translatedTexts[idx] = cached;
-            else uncachedIndices.push(idx);
-        });
-
-        if (uncachedIndices.length === 0) {
-            return { texts: translatedTexts, provider: 'Cache', detectedLang: null };
-        }
-
-        const toTranslate = uncachedIndices.map((idx) => lines[idx]);
-        const chunks = buildLineChunks(toTranslate);
-        let offset = 0;
-        let fallbackCalls = 0;
-        let lastProvider = 'Google';
-        let lastDetected = null;
-
-        for (let c = 0; c < chunks.length; c++) {
-            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-            const chunk = chunks[c];
-            const chunkJoined = chunk.map((item) => item.text).join('\n');
-            if (typeof onProgress === 'function') onProgress(c, chunks.length);
-
-            let matched = false;
-            try {
-                const rawRes = await app.translateSmart(chunkJoined, sl, tl, signal);
-                if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-                const parsed = extractTranslationResult(rawRes);
-                if (parsed.provider) lastProvider = parsed.provider;
-                if (!lastDetected && parsed.detectedLang) lastDetected = parsed.detectedLang;
-
-                const split = parsed.text
-                    .replace(/\r\n?/g, '\n')
-                    .split('\n')
-                    .map((s) => s.trim())
-                    .filter((s, idx, arr) => s.length > 0 || arr.length === chunk.length);
-
-                if (split.length === chunk.length && split.every((s) => s.length > 0)) {
-                    for (let i = 0; i < chunk.length; i++) {
-                        const targetIdx = uncachedIndices[offset + i];
-                        translatedTexts[targetIdx] = split[i];
-                        translationCache.set(cacheKeyPrefix + chunk[i].text, split[i]);
-                    }
-                    matched = true;
+        for (const line of sorted) {
+            let bestRegion = null;
+            let bestDist = Infinity;
+            for (const region of regions) {
+                if (!canMergeLines(region, line)) continue;
+                const last = region.lines[region.lines.length - 1];
+                const dist = Math.abs(line.bbox.y0 - last.bbox.y1);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestRegion = region;
                 }
+            }
+            if (bestRegion) {
+                bestRegion.lines.push(line);
+                bestRegion.bbox = unionBbox(bestRegion.lines.map((l) => l.bbox));
+            } else {
+                regions.push({ lines: [line], bbox: { ...line.bbox } });
+            }
+        }
+
+        // Gộp thêm dòng cùng hàng nằm liền sát nhau theo chiều ngang? Không gộp ngang xa để tránh dính 2 bóng thoại.
+        return regions.map((r) => {
+            r.lines.sort((a, b) => a.bbox.y0 - b.bbox.y0);
+            const joined = r.lines.map((l) => l.text).join(' ').replace(/\s+/g, ' ').trim();
+            const avgConf = r.lines.reduce((s, l) => s + l.confidence, 0) / r.lines.length;
+            return {
+                lines: r.lines,
+                bbox: r.bbox,
+                src: joined,
+                translated: '',
+                enabled: true,
+                confidence: avgConf
+            };
+        });
+    }
+
+    // --- DỊCH NGUYÊN CÂU TỪNG BÓNG THOẠI ---
+    async function translateRegions(regions, sl, tl, signal, onProgress) {
+        const app = getApp();
+        if (!app?.translateSmart) throw new Error('Chưa sẵn sàng API dịch');
+
+        const prefix = `${sl}|${tl}|`;
+        let provider = 'Google';
+        let detected = null;
+
+        for (let i = 0; i < regions.length; i++) {
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            const r = regions[i];
+            onProgress?.(i, regions.length);
+
+            const cached = translationCache.get(prefix + r.src);
+            if (cached) {
+                r.translated = cached;
+                continue;
+            }
+
+            try {
+                const res = await app.translateSmart(r.src, sl, tl, signal);
+                if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+                const text = String(res?.text ?? res ?? '').trim() || r.src;
+                r.translated = text;
+                translationCache.set(prefix + r.src, text);
+                if (res?.provider) provider = res.provider;
+                if (!detected && res?.detectedLang) detected = res.detectedLang;
             } catch (err) {
                 if (signal.aborted || err?.name === 'AbortError') throw err;
-                console.warn('Dịch theo lô lỗi, chuyển sang dịch từng dòng:', err);
+                r.translated = r.src;
             }
-
-            if (!matched) {
-                for (let i = 0; i < chunk.length; i++) {
-                    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-                    const targetIdx = uncachedIndices[offset + i];
-                    if (fallbackCalls >= MAX_PER_LINE_FALLBACK) {
-                        translatedTexts[targetIdx] = chunk[i].text;
-                        continue;
-                    }
-                    fallbackCalls += 1;
-                    try {
-                        const rawSingle = await app.translateSmart(chunk[i].text, sl, tl, signal);
-                        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-                        const parsedSingle = extractTranslationResult(rawSingle);
-                        if (parsedSingle.provider) lastProvider = parsedSingle.provider;
-                        if (!lastDetected && parsedSingle.detectedLang) lastDetected = parsedSingle.detectedLang;
-                        const finalVal = parsedSingle.text.trim() || chunk[i].text;
-                        translatedTexts[targetIdx] = finalVal;
-                        translationCache.set(cacheKeyPrefix + chunk[i].text, finalVal);
-                    } catch (singleErr) {
-                        if (signal.aborted || singleErr?.name === 'AbortError') throw singleErr;
-                        translatedTexts[targetIdx] = chunk[i].text;
-                    }
-                }
-            }
-
-            offset += chunk.length;
         }
 
-        return { texts: translatedTexts, provider: lastProvider, detectedLang: lastDetected };
+        return { provider, detectedLang: detected };
     }
 
-    // --- VẼ <CANVAS> 2 LỚP (NỀN TRƯỚC, CHỮ SAU) ---
+    // --- VẼ <CANVAS> 2 LỚP (VÁ NỀN TỪNG DÒNG, VẼ CHỮ NGUYÊN BÓNG THOẠI) ---
     function srgbToLinear(c) {
         const v = c / 255;
         return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
     }
 
-    function getRelativeLuminance(r, g, b) {
-        return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b);
-    }
+    const luminance = (r, g, b) => 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b);
 
-    function sampleBorderBackground(imageData, bbox) {
-        if (!imageData) return { r: 248, g: 250, b: 252 };
+    function sampleBorderBg(imageData, bbox) {
+        if (!imageData) return { r: 255, g: 255, b: 255 };
         const { width, height, data } = imageData;
-        const boxH = Math.max(1, bbox.y1 - bbox.y0);
-        const expand = clamp(Math.round(boxH * 0.14), 5, 9);
-
+        const expand = clamp(Math.round((bbox.y1 - bbox.y0) * 0.16), 5, 10);
         const left = clamp(Math.floor(bbox.x0) - expand, 0, width - 1);
         const right = clamp(Math.ceil(bbox.x1) + expand, 0, width - 1);
         const top = clamp(Math.floor(bbox.y0) - expand, 0, height - 1);
         const bottom = clamp(Math.ceil(bbox.y1) + expand, 0, height - 1);
-        const stepX = Math.max(1, Math.floor((right - left) / 48));
-        const stepY = Math.max(1, Math.floor((bottom - top) / 24));
+        const sx = Math.max(1, Math.floor((right - left) / 40));
+        const sy = Math.max(1, Math.floor((bottom - top) / 20));
+        let r = 0, g = 0, b = 0, n = 0;
 
-        let sumR = 0, sumG = 0, sumB = 0, count = 0;
-        const addPixel = (px, py) => {
-            const idx = (py * width + px) * 4;
+        const add = (x, y) => {
+            const idx = (y * width + x) * 4;
             if (data[idx + 3] < 128) return;
-            sumR += data[idx];
-            sumG += data[idx + 1];
-            sumB += data[idx + 2];
-            count += 1;
+            r += data[idx]; g += data[idx + 1]; b += data[idx + 2]; n += 1;
         };
-
-        for (let x = left; x <= right; x += stepX) {
-            addPixel(x, top);
-            if (bottom !== top) addPixel(x, bottom);
-        }
-        for (let y = top + stepY; y < bottom; y += stepY) {
-            addPixel(left, y);
-            if (right !== left) addPixel(right, y);
-        }
-
-        if (count === 0) return { r: 248, g: 250, b: 252 };
-        return {
-            r: Math.round(sumR / count),
-            g: Math.round(sumG / count),
-            b: Math.round(sumB / count)
-        };
+        for (let x = left; x <= right; x += sx) { add(x, top); if (bottom !== top) add(x, bottom); }
+        for (let y = top + sy; y < bottom; y += sy) { add(left, y); if (right !== left) add(right, y); }
+        return n ? { r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) } : { r: 255, g: 255, b: 255 };
     }
 
-    function traceRoundedRect(ctx, x, y, w, h, radius) {
-        const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+    function traceRoundedRect(ctx, x, y, w, h, rad) {
+        const r = Math.max(0, Math.min(rad, w / 2, h / 2));
         ctx.beginPath();
         ctx.moveTo(x + r, y);
         ctx.lineTo(x + w - r, y);
@@ -593,69 +565,57 @@
         ctx.closePath();
     }
 
-    function breakLongWord(ctx, word, maxWidth) {
-        const parts = [];
+    function breakWord(ctx, word, maxW) {
+        const out = [];
         let buf = '';
         for (const ch of Array.from(word)) {
-            const candidate = buf + ch;
-            if (buf && ctx.measureText(candidate).width > maxWidth) {
-                parts.push(buf);
+            if (buf && ctx.measureText(buf + ch).width > maxW) {
+                out.push(buf);
                 buf = ch;
             } else {
-                buf = candidate;
+                buf += ch;
             }
         }
-        if (buf) parts.push(buf);
-        return parts;
+        if (buf) out.push(buf);
+        return out;
     }
 
-    function wrapTextLines(ctx, text, maxWidth) {
+    function wrapText(ctx, text, maxW) {
         const words = String(text || '').trim().split(/\s+/).filter(Boolean);
-        if (words.length === 0) return [''];
-        const lines = [];
-        let current = '';
-
-        for (const word of words) {
-            const candidate = current ? `${current} ${word}` : word;
-            if (ctx.measureText(candidate).width <= maxWidth) {
-                current = candidate;
-                continue;
-            }
-            if (current) {
-                lines.push(current);
-                current = '';
-            }
-            if (ctx.measureText(word).width <= maxWidth) {
-                current = word;
-            } else {
-                const pieces = breakLongWord(ctx, word, maxWidth);
-                for (let i = 0; i < pieces.length - 1; i++) lines.push(pieces[i]);
-                current = pieces[pieces.length - 1] || '';
+        if (!words.length) return [''];
+        const out = [];
+        let cur = '';
+        for (const w of words) {
+            const cand = cur ? `${cur} ${w}` : w;
+            if (ctx.measureText(cand).width <= maxW) { cur = cand; continue; }
+            if (cur) { out.push(cur); cur = ''; }
+            if (ctx.measureText(w).width <= maxW) cur = w;
+            else {
+                const parts = breakWord(ctx, w, maxW);
+                out.push(...parts.slice(0, -1));
+                cur = parts[parts.length - 1] || '';
             }
         }
-        if (current) lines.push(current);
-        return lines;
+        if (cur) out.push(cur);
+        return out;
     }
 
-    function fitTextInBox(ctx, text, maxWidth, maxHeight, preferredStartSize, fontWeight) {
-        const startSize = Math.round(clamp(preferredStartSize, 11, 72));
-        const minSize = maxHeight < 14 ? Math.max(8, Math.floor(maxHeight * 0.78)) : 9;
-        const safeMaxW = Math.max(8, maxWidth);
-        const safeMaxH = Math.max(8, maxHeight);
-        let size = startSize;
+    function fitTextInRegion(ctx, text, maxW, maxH, lineCount, weight) {
+        const avgLineH = maxH / Math.max(1, lineCount);
+        const start = Math.round(clamp(avgLineH * 0.72, 11, 56));
+        let size = start;
         let best = null;
-
-        while (size >= minSize) {
-            ctx.font = `${fontWeight} ${size}px ${FONT_FAMILY}`;
-            const wrapped = wrapTextLines(ctx, text, safeMaxW);
-            const lineHeight = size * 1.15;
-            const totalHeight = wrapped.length * lineHeight;
-            const maxMeasuredWidth = wrapped.reduce((acc, line) => Math.max(acc, ctx.measureText(line).width), 0);
-            best = { fontSize: size, lineHeight, lines: wrapped };
-            if (maxMeasuredWidth <= safeMaxW + 0.5 && totalHeight <= safeMaxH + 0.5) return best;
+        while (size >= 10) {
+            ctx.font = `${weight} ${size}px ${FONT_FAMILY}`;
+            const wrapped = wrapText(ctx, text, Math.max(12, maxW));
+            const lh = size * 1.18;
+            const totalH = wrapped.length * lh;
+            const widest = wrapped.reduce((m, s) => Math.max(m, ctx.measureText(s).width), 0);
+            best = { size, lh, lines: wrapped };
+            if (widest <= maxW + 1 && totalH <= maxH + 2) return best;
             size -= size > 24 ? 2 : 1;
         }
-        return best || { fontSize: minSize, lineHeight: minSize * 1.15, lines: [text] };
+        return best || { size: 10, lh: 12, lines: [text] };
     }
 
     function redrawCurrentCanvas() {
@@ -663,7 +623,6 @@
         const canvas = dom.canvas;
         const natW = currentImg.naturalWidth;
         const natH = currentImg.naturalHeight;
-
         canvas.width = natW;
         canvas.height = natH;
         const ctx = canvas.getContext('2d');
@@ -671,64 +630,73 @@
 
         ctx.drawImage(currentImg, 0, 0, natW, natH);
 
-        const activeDraw = [];
-        for (const item of currentItems) {
-            if (!item.enabled || !item.translated) continue;
-            const { bbox } = item;
-            const boxH = Math.max(1, bbox.y1 - bbox.y0);
-            const rx = clamp(bbox.x0 - PATCH_PAD, 0, natW);
-            const ry = clamp(bbox.y0 - PATCH_PAD, 0, natH);
-            const rw = clamp(bbox.x1 + PATCH_PAD, 0, natW) - rx;
-            const rh = clamp(bbox.y1 + PATCH_PAD, 0, natH) - ry;
-            if (rw < 6 || rh < 8) continue;
+        const activeRegions = currentRegions.filter((r) => r.enabled && r.translated);
+        if (!activeRegions.length) return;
 
-            const bg = sampleBorderBackground(currentImageData, bbox);
-            const luminance = getRelativeLuminance(bg.r, bg.g, bg.b);
-            activeDraw.push({
-                rx, ry, rw, rh, boxH,
-                bg,
-                textColor: luminance > 0.52 ? '#111827' : '#F8FAFC',
-                translated: item.translated
-            });
-        }
+        // Pass 1: Vá nền phủ vùng chữ của từng bóng thoại
+        // - Nếu bóng thoại chỉ có 1 dòng: vá sát dòng đó (giữ nguyên viền gai/ảnh xung quanh)
+        // - Nếu bóng thoại có >= 2 dòng: vá luôn khoảng trống giữa các dòng (r.bbox)
+        //   để chữ gốc của dòng giữa nếu Tesseract đọc sót KHÔNG BAO GIỜ lòi ra đè lên chữ dịch!
+        const regionMeta = activeRegions.map((r) => {
+            const bg = sampleBorderBg(currentImageData, r.bbox);
+            const textColor = luminance(bg.r, bg.g, bg.b) > 0.52 ? '#111827' : '#F8FAFC';
 
-        // Pass 1: Vẽ TOÀN BỘ nền vá trước (không đè lên chữ của dòng kế cận)
-        for (const d of activeDraw) {
-            const radius = Math.min(8, d.rh * 0.24, d.rw * 0.24);
+            if (r.lines.length >= 2) {
+                const bx = clamp(r.bbox.x0 - PATCH_PAD, 0, natW);
+                const by = clamp(r.bbox.y0 - PATCH_PAD, 0, natH);
+                const bw = clamp(r.bbox.x1 + PATCH_PAD, 0, natW) - bx;
+                const bh = clamp(r.bbox.y1 + PATCH_PAD, 0, natH) - by;
+                if (bw >= 6 && bh >= 8) {
+                    ctx.save();
+                    traceRoundedRect(ctx, bx, by, bw, bh, Math.min(10, Math.min(bw, bh) * 0.14));
+                    ctx.fillStyle = `rgba(${bg.r}, ${bg.g}, ${bg.b}, ${PATCH_ALPHA})`;
+                    ctx.fill();
+                    ctx.restore();
+                }
+            } else {
+                const lb = r.lines[0].bbox;
+                const rx = clamp(lb.x0 - PATCH_PAD, 0, natW);
+                const ry = clamp(lb.y0 - PATCH_PAD, 0, natH);
+                const rw = clamp(lb.x1 + PATCH_PAD, 0, natW) - rx;
+                const rh = clamp(lb.y1 + PATCH_PAD, 0, natH) - ry;
+                if (rw >= 6 && rh >= 8) {
+                    ctx.save();
+                    traceRoundedRect(ctx, rx, ry, rw, rh, Math.min(8, rh * 0.28));
+                    ctx.fillStyle = `rgba(${bg.r}, ${bg.g}, ${bg.b}, ${PATCH_ALPHA})`;
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            return { r, bg, textColor };
+        });
+
+        // Pass 2: Vẽ bản dịch NGUYÊN CÂU căn giữa trong khung bóng thoại (union bbox)
+        for (const { r, textColor } of regionMeta) {
+            const bx = clamp(r.bbox.x0 - PATCH_PAD, 0, natW);
+            const by = clamp(r.bbox.y0 - PATCH_PAD, 0, natH);
+            const bw = clamp(r.bbox.x1 + PATCH_PAD, 0, natW) - bx;
+            const bh = clamp(r.bbox.y1 + PATCH_PAD, 0, natH) - by;
+            if (bw < 10 || bh < 10) continue;
+
+            const weight = r.lines.length === 1 && bh >= 26 ? '700' : '600';
+            const padX = clamp(Math.round(bw * 0.03), 3, 8);
+            const fit = fitTextInRegion(ctx, r.translated, Math.max(12, bw - padX * 2), Math.max(12, bh), r.lines.length, weight);
+
             ctx.save();
-            traceRoundedRect(ctx, d.rx, d.ry, d.rw, d.rh, radius);
-            ctx.fillStyle = `rgba(${d.bg.r}, ${d.bg.g}, ${d.bg.b}, ${PATCH_ALPHA})`;
-            ctx.fill();
-            ctx.restore();
-        }
-
-        // Pass 2: Vẽ TOÀN BỘ chữ đã dịch lên trên cùng
-        for (const d of activeDraw) {
-            ctx.save();
-            const radius = Math.min(8, d.rh * 0.24, d.rw * 0.24);
-            traceRoundedRect(ctx, d.rx, d.ry, d.rw, d.rh, radius);
+            traceRoundedRect(ctx, bx, by, bw, bh, 8);
             ctx.clip();
-
-            const innerPadX = clamp(Math.round(d.rw * 0.03), 3, 8);
-            const maxTextW = Math.max(8, d.rw - innerPadX * 2);
-            const maxTextH = Math.max(8, d.rh - 2);
-            const startFont = clamp(d.boxH * 0.72, 11, 72);
-            const fontWeight = d.boxH >= 26 ? '600' : '500';
-            const fit = fitTextInBox(ctx, d.translated, maxTextW, maxTextH, startFont, fontWeight);
-
-            ctx.font = `${fontWeight} ${fit.fontSize}px ${FONT_FAMILY}`;
-            ctx.fillStyle = d.textColor;
+            ctx.font = `${weight} ${fit.size}px ${FONT_FAMILY}`;
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
-            const centerAlign = d.rw <= natW * 0.7 || fit.lines.length <= 2;
-            ctx.textAlign = centerAlign ? 'center' : 'left';
-            const drawX = centerAlign ? d.rx + d.rw / 2 : d.rx + innerPadX;
-
-            const totalTextH = fit.lines.length * fit.lineHeight;
-            let drawY = d.ry + (d.rh - totalTextH) / 2 + fit.lineHeight / 2;
+            const totalH = fit.lines.length * fit.lh;
+            let y = by + (bh - totalH) / 2 + fit.lh / 2;
+            const cx = bx + bw / 2;
             for (const lineText of fit.lines) {
-                ctx.fillText(lineText, drawX, drawY);
-                drawY += fit.lineHeight;
+                ctx.fillText(lineText, cx, y);
+                y += fit.lh;
             }
             ctx.restore();
         }
@@ -738,29 +706,29 @@
         if (!dom?.imageTextSummary) return;
         dom.imageTextSummary.innerHTML = '';
 
-        if (currentItems.length === 0) {
+        if (currentRegions.length === 0) {
             const empty = document.createElement('p');
             empty.className = 'history-empty';
-            empty.textContent = 'Không có dòng chữ đủ độ tin cậy. Bạn có thể chọn đúng Ngôn ngữ nguồn rồi tải lại ảnh, hoặc đổi "Lọc" sang Vừa / Tất cả.';
+            empty.textContent = 'Không tìm thấy cụm chữ rõ ràng. Thử chọn đúng Ngôn ngữ nguồn rồi tải lại, hoặc đổi Lọc sang Vừa / Tất cả.';
             dom.imageTextSummary.appendChild(empty);
             return;
         }
 
-        currentItems.forEach((item, idx) => {
+        currentRegions.forEach((r, idx) => {
             const row = document.createElement('label');
-            row.className = `image-text-pair${item.enabled ? '' : ' is-excluded'}`;
+            row.className = `image-text-pair${r.enabled ? '' : ' is-excluded'}`;
             row.innerHTML = `
-                <input type="checkbox" ${item.enabled ? 'checked' : ''} aria-label="Hiển thị dòng ${idx + 1} trên ảnh">
+                <input type="checkbox" ${r.enabled ? 'checked' : ''} aria-label="Hiển thị cụm chữ ${idx + 1} trên ảnh">
                 <span>
-                    <span class="pair-src">${escapeHtml(item.src)}</span>
+                    <span class="pair-src">${escapeHtml(r.src)}</span>
                     <span class="pair-arrow" aria-hidden="true"> → </span>
-                    <span class="pair-dst">${escapeHtml(item.translated)}</span>
-                    <small style="opacity:0.65;margin-left:6px">(${Math.round(item.confidence)}%)</small>
+                    <span class="pair-dst">${escapeHtml(r.translated)}</span>
+                    <small style="opacity:0.65;margin-left:6px">(${Math.round(r.confidence)}%)</small>
                 </span>
             `;
             row.querySelector('input').addEventListener('change', (e) => {
-                item.enabled = e.target.checked;
-                row.classList.toggle('is-excluded', !item.enabled);
+                r.enabled = e.target.checked;
+                row.classList.toggle('is-excluded', !r.enabled);
                 redrawCurrentCanvas();
                 syncActionButtons();
             });
@@ -768,15 +736,14 @@
         });
     }
 
-    // --- DỊCH & VẼ LẠI TỪ DỮ LIỆU OCR SẴN CÓ (KHI ĐỔI MỨC LỌC) ---
     async function applyFilterAndTranslate(recordHistory = false) {
         if (!currentImg || !lastOcrData) return;
         const app = getApp();
-        if (!app || typeof app.translateSmart !== 'function') return;
+        if (!app?.translateSmart) return;
 
         const filterKey = getFilterKey();
-        const sl = typeof app.getSourceLang === 'function' ? app.getSourceLang() : 'auto';
-        const tl = typeof app.getTargetLang === 'function' ? app.getTargetLang() : 'vi';
+        const sl = app.getSourceLang?.() || 'auto';
+        const tl = app.getTargetLang?.() || 'vi';
 
         abortActiveJob();
         const myJobId = activeJobId;
@@ -784,38 +751,34 @@
         const { signal } = activeController;
         const startTime = Date.now();
 
-        const lines = extractPositionedLines(lastOcrData, currentImg.naturalWidth, currentImg.naturalHeight, filterKey);
-        if (lines.length === 0) {
-            currentItems = [];
+        const cleanLines = extractPositionedLines(
+            lastOcrData,
+            lastOcrScale,
+            currentImg.naturalWidth,
+            currentImg.naturalHeight,
+            filterKey
+        );
+        const regions = groupLinesIntoRegions(cleanLines);
+
+        if (regions.length === 0) {
+            currentRegions = [];
             redrawCurrentCanvas();
             renderTextSummary();
             syncActionButtons();
-            const hintAuto = sl === 'auto'
-                ? ' Gợi ý: nếu ảnh là chữ Nhật/Trung/Hàn/Việt, hãy chọn đúng Ngôn ngữ nguồn rồi quét lại.'
-                : '';
-            setProgress(100, `⚠️ Không phát hiện chữ rõ ràng trên ảnh (đã lọc nhiễu nền).${hintAuto}`, false);
-            notify('⚠️ Không phát hiện chữ rõ ràng (giữ nguyên ảnh gốc)', 'warning');
+            setProgress(100, '⚠️ Không tìm thấy chữ rõ ràng trên ảnh (giữ nguyên ảnh gốc).', false);
+            notify('⚠️ Không phát hiện chữ rõ ràng', 'warning');
             return;
         }
 
-        setProgress(100, `❄️ Phát hiện ${lines.length} dòng chữ sạch — đang dịch...`, true);
+        setProgress(100, `❄️ Phát hiện ${regions.length} cụm chữ — đang dịch nguyên câu...`, true);
 
         try {
-            const batchResult = await translateLinesBatch(lines, sl, tl, signal, (idx, total) => {
-                if (total > 1) {
-                    setProgress(Math.round(((idx + 1) / total) * 100), `❄️ Đang dịch cụm ${idx + 1}/${total}...`, true);
-                }
+            const meta = await translateRegions(regions, sl, tl, signal, (idx, total) => {
+                setProgress(Math.round(((idx + 1) / total) * 100), `❄️ Đang dịch cụm ${idx + 1}/${total}...`, true);
             });
             if (myJobId !== activeJobId || signal.aborted) return;
 
-            currentItems = lines.map((line, i) => ({
-                bbox: line.bbox,
-                src: line.text,
-                translated: batchResult.texts[i] || line.text,
-                enabled: true,
-                confidence: line.confidence
-            }));
-
+            currentRegions = regions;
             redrawCurrentCanvas();
             renderTextSummary();
             syncActionButtons();
@@ -824,33 +787,28 @@
             const duration = Date.now() - startTime;
             if (recordHistory) {
                 app.addToHistory?.(
-                    currentItems.map((it) => it.src).join('\n'),
-                    currentItems.map((it) => it.translated).join('\n'),
-                    sl === 'auto' ? (batchResult.detectedLang || 'auto') : sl,
+                    currentRegions.map((r) => r.src).join('\n'),
+                    currentRegions.map((r) => r.translated).join('\n'),
+                    sl === 'auto' ? (meta.detectedLang || 'auto') : sl,
                     tl,
                     duration,
-                    `${batchResult.provider} (OCR Ảnh)`
+                    `${meta.provider} (OCR Ảnh)`
                 );
                 app.incrementTranslationCount?.();
             }
 
-            setProgress(
-                100,
-                `✅ Đã dịch trực tiếp ${currentItems.length} dòng chữ sạch trên ảnh! (Mở mục bên dưới nếu muốn bỏ chọn dòng thừa)`,
-                false
-            );
-            notify(`✅ Đã dịch ${currentItems.length} dòng trực tiếp lên ảnh!`, 'success');
+            setProgress(100, `✅ Đã dịch ${currentRegions.length} cụm câu trực tiếp trên ảnh!`, false);
+            notify(`✅ Đã dịch ${currentRegions.length} cụm câu trên ảnh!`, 'success');
         } catch (err) {
             if (myJobId !== activeJobId || signal.aborted || err?.name === 'AbortError') return;
-            console.error('Lỗi dịch dòng OCR:', err);
-            setProgress(0, '❌ Không thể dịch chữ trong ảnh lúc này.', false);
-            notify('❌ Lỗi kết nối khi dịch chữ trên ảnh!', 'error');
+            console.error('Lỗi dịch OCR:', err);
+            setProgress(0, '❌ Không thể dịch chữ trên ảnh lúc này.', false);
+            notify('❌ Lỗi kết nối khi dịch ảnh!', 'error');
         } finally {
             if (activeController && activeController.signal === signal) activeController = null;
         }
     }
 
-    // --- LUỒNG XỬ LÝ ẢNH MỚI ---
     async function processImage(file) {
         if (!file) return;
         if (!file.type || !file.type.startsWith('image/')) {
@@ -862,8 +820,8 @@
             return;
         }
         const app = getApp();
-        if (!app || typeof app.translateSmart !== 'function') {
-            notify('❌ Hệ thống dịch chưa sẵn sàng, vui lòng tải lại trang!', 'error');
+        if (!app?.translateSmart) {
+            notify('❌ Hệ thống dịch chưa sẵn sàng!', 'error');
             return;
         }
 
@@ -874,13 +832,13 @@
 
         revokeCurrentUrl();
         currentObjectUrl = URL.createObjectURL(file);
-        const objectUrlForJob = currentObjectUrl;
+        const url = currentObjectUrl;
 
         hasImage = false;
         currentImg = null;
         currentImageData = null;
         lastOcrData = null;
-        currentItems = [];
+        currentRegions = [];
         translationCache.clear();
         syncActionButtons();
         if (dom.imageTextSummary) dom.imageTextSummary.innerHTML = '';
@@ -888,11 +846,11 @@
 
         let img;
         try {
-            img = await loadImageElement(objectUrlForJob);
+            img = await loadImageElement(url);
         } catch (err) {
             if (myJobId !== activeJobId) return;
             revokeCurrentUrl();
-            notify(`❌ ${err?.message || 'Không thể mở tệp ảnh!'}`, 'error');
+            notify(`❌ ${err?.message || 'Không thể mở ảnh!'}`, 'error');
             return;
         }
         if (myJobId !== activeJobId || signal.aborted) return;
@@ -901,48 +859,47 @@
         currentImg = img;
         currentImageData = captureOriginalImageData(img);
         dom.imageWorkspace.hidden = false;
-        dom.originalPreview.src = objectUrlForJob;
+        dom.originalPreview.src = url;
         redrawCurrentCanvas();
         setViewMode('translated');
 
         if (typeof Tesseract === 'undefined') {
-            setProgress(0, '❌ Thư viện OCR chưa tải xong, hãy kiểm tra kết nối mạng.', false);
+            setProgress(0, '❌ Thư viện OCR chưa tải xong.', false);
             notify('❌ Thư viện OCR chưa tải xong!', 'error');
             return;
         }
 
-        const ocrLang = typeof app.getOcrLang === 'function' ? app.getOcrLang() : 'eng';
-        setProgress(0, '❄️ Đang chuẩn bị quét chữ...', true);
+        const ocrLang = resolveOcrLang(app);
+        const { canvas: prepCanvas, scale } = buildPreprocessedCanvas(img);
+        lastOcrScale = scale;
+
+        setProgress(0, `❄️ Đang quét chữ (${ocrLang === 'eng+vie' ? 'Tự động Anh + Việt' : ocrLang})...`, true);
 
         try {
-            const ocrResult = await Tesseract.recognize(file, ocrLang, {
-                logger: (msg) => {
-                    if (myJobId !== activeJobId || signal.aborted) return;
-                    if (typeof msg?.progress === 'number') {
-                        const pct = Math.round(msg.progress * 100);
-                        setProgress(
-                            pct,
-                            msg.status === 'recognizing text'
-                                ? `❄️ Đang nhận diện chữ: ${pct}%`
-                                : `❄️ Đang tải dữ liệu OCR: ${pct}%`,
-                            true
-                        );
-                    }
+            const result = await runTesseract(prepCanvas, ocrLang, (msg) => {
+                if (myJobId !== activeJobId || signal.aborted) return;
+                if (typeof msg?.progress === 'number') {
+                    const pct = Math.round(msg.progress * 100);
+                    setProgress(
+                        pct,
+                        msg.status === 'recognizing text'
+                            ? `❄️ Đang nhận diện chữ: ${pct}%`
+                            : `❄️ Đang tải gói OCR: ${pct}%`,
+                        true
+                    );
                 }
             });
             if (myJobId !== activeJobId || signal.aborted) return;
-
-            lastOcrData = ocrResult?.data || {};
+            lastOcrData = result?.data || {};
             await applyFilterAndTranslate(true);
         } catch (err) {
             if (myJobId !== activeJobId || signal.aborted || err?.name === 'AbortError') return;
-            console.error('Image OCR lỗi:', err);
-            setProgress(0, '❌ Không thể quét ảnh. Vui lòng thử ảnh rõ hơn.', false);
+            console.error('OCR lỗi:', err);
+            setProgress(0, '❌ Không thể quét ảnh. Vui lòng thử lại.', false);
             notify('❌ Có lỗi khi quét ảnh!', 'error');
         }
     }
 
-    // --- GẮN SỰ KIỆN ---
     function bindEvents() {
         const { dropZone, imageInput } = dom;
         dropZone.addEventListener('click', () => imageInput.click());
@@ -958,10 +915,7 @@
         });
 
         ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((ev) => {
-            dropZone.addEventListener(ev, (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-            });
+            dropZone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); });
         });
         ['dragenter', 'dragover'].forEach((ev) => dropZone.addEventListener(ev, () => dropZone.classList.add('dragover')));
         ['dragleave', 'drop'].forEach((ev) => dropZone.addEventListener(ev, () => dropZone.classList.remove('dragover')));
@@ -971,74 +925,51 @@
         });
 
         document.addEventListener('paste', (e) => {
-            const imagePanel = document.getElementById('imagePanel');
-            if (!imagePanel || !imagePanel.classList.contains('active')) return;
-            const items = e.clipboardData?.items;
-            if (!items) return;
-            for (const item of items) {
-                if (item.type && item.type.startsWith('image/')) {
+            const panel = document.getElementById('imagePanel');
+            if (!panel || !panel.classList.contains('active')) return;
+            for (const item of e.clipboardData?.items || []) {
+                if (item.type?.startsWith('image/')) {
                     const file = item.getAsFile();
-                    if (file) {
-                        e.preventDefault();
-                        processImage(file);
-                        break;
-                    }
+                    if (file) { e.preventDefault(); processImage(file); break; }
                 }
             }
         });
 
-        if (dom.viewOriginalBtn) dom.viewOriginalBtn.addEventListener('click', () => setViewMode('original'));
-        if (dom.viewTranslatedBtn) dom.viewTranslatedBtn.addEventListener('click', () => setViewMode('translated'));
+        dom.viewOriginalBtn?.addEventListener('click', () => setViewMode('original'));
+        dom.viewTranslatedBtn?.addEventListener('click', () => setViewMode('translated'));
+        dom.filterSelect?.addEventListener('change', () => {
+            if (lastOcrData && currentImg) applyFilterAndTranslate(false);
+        });
 
-        if (dom.filterSelect) {
-            dom.filterSelect.addEventListener('change', () => {
-                if (lastOcrData && currentImg) {
-                    applyFilterAndTranslate(false);
-                }
-            });
-        }
+        dom.downloadImageBtn?.addEventListener('click', () => {
+            if (!hasImage || !dom.canvas || dom.canvas.width === 0) return;
+            try {
+                const a = document.createElement('a');
+                a.href = dom.canvas.toDataURL('image/png');
+                a.download = 'shenhe-translated-image.png';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                notify('💾 Đã tải ảnh đã dịch (PNG)!', 'success');
+            } catch {
+                notify('❌ Không thể xuất ảnh PNG', 'error');
+            }
+        });
 
-        if (dom.downloadImageBtn) {
-            dom.downloadImageBtn.addEventListener('click', () => {
-                if (!hasImage || !dom.canvas || dom.canvas.width === 0) {
-                    notify('⚠️ Chưa có ảnh để tải xuống', 'warning');
-                    return;
-                }
-                try {
-                    const a = document.createElement('a');
-                    a.href = dom.canvas.toDataURL('image/png');
-                    a.download = 'shenhe-translated-image.png';
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                    notify('💾 Đã tải ảnh đã dịch (PNG)!', 'success');
-                } catch {
-                    notify('❌ Không thể xuất ảnh PNG', 'error');
-                }
-            });
-        }
+        dom.sendImageTextBtn?.addEventListener('click', () => {
+            const enabled = currentRegions.filter((r) => r.enabled);
+            if (!enabled.length) return;
+            getApp()?.sendToTextTab?.(
+                enabled.map((r) => r.src).join('\n'),
+                enabled.map((r) => r.translated).join('\n'),
+                'OCR Ảnh'
+            );
+        });
 
-        if (dom.sendImageTextBtn) {
-            dom.sendImageTextBtn.addEventListener('click', () => {
-                const enabled = currentItems.filter((it) => it.enabled);
-                if (enabled.length === 0) {
-                    notify('⚠️ Chưa có văn bản để gửi', 'warning');
-                    return;
-                }
-                getApp()?.sendToTextTab?.(
-                    enabled.map((it) => it.src).join('\n'),
-                    enabled.map((it) => it.translated).join('\n'),
-                    'OCR Ảnh'
-                );
-            });
-        }
-
-        if (dom.removeImageBtn) {
-            dom.removeImageBtn.addEventListener('click', () => {
-                resetWorkspace();
-                notify('🗑️ Đã xóa ảnh', 'success');
-            });
-        }
+        dom.removeImageBtn?.addEventListener('click', () => {
+            resetWorkspace();
+            notify('🗑️ Đã xóa ảnh', 'success');
+        });
     }
 
     function init() {
