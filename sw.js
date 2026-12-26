@@ -1,11 +1,12 @@
 // Service Worker cho Shenhe Translate PWA
-const CACHE_NAME = 'shenhe-translate-v3';
+const CACHE_NAME = 'shenhe-translate-v4';
 
 const STATIC_ASSETS = [
     './',
     './index.html',
     './style.css',
     './script.js',
+    './features.js',
     './pwa.js',
     './manifest.json',
     './assets/shenhe-avatar.jpg',

@@ -1,5 +1,15 @@
 # TODO — Shenhe Translate
 
+## ✅ Đã hoàn thành (v4.0 — Signature Features & Full QA)
+- [x] Tách module `features.js` sạch sẽ, bump Service Worker lên `shenhe-translate-v4`.
+- [x] Phiên âm tự động (Pinyin / Romaji / Romanization) lấy từ `dt=rm` + nút sao chép riêng.
+- [x] Từ điển thuật ngữ riêng (Custom Glossary): thêm/xóa/bật-tắt từng mục, bảo vệ token an toàn qua API dịch, kèm gói mẫu **Genshin Impact** 18 thuật ngữ.
+- [x] So sánh song song 2 nguồn dịch (**Google vs MyMemory**) + nút *"Dùng bản này"*.
+- [x] Kiểm chứng dịch ngược 1-click (**Back-Translation**).
+- [x] Chế độ đọc **Song ngữ** tách cặp từng câu.
+- [x] Ôn tập **Flashcard 3D** lật thẻ từ lịch sử / mục yêu thích (⭐) kèm nghe phát âm & phím tắt (`Space`, `←`, `→`).
+- [x] Kiểm thử toàn diện 10/10 hạng mục trên `127.0.0.1:8767` (tất cả tính năng cũ + mới + Dark Mode + Responsive `360px`–`1280px+`).
+
 ## ✅ Đã hoàn thành (v3.0 — Audit, Fix & Upgrade)
 - [x] Chuẩn hóa thư mục `assets/`: đổi tên ảnh sang `shenhe-avatar.jpg`, tạo icon PWA vuông `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon-32.png`.
 - [x] Xóa file trùng lặp `todo (1).md` và cập nhật `README.md` + `LICENSE` (MIT).

@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shenhe Translate - Ứng dụng dịch thuật thông minh</title>
+    <title>Shenhe Translate - Dịch thuật đa ngôn ngữ thông minh</title>
 
-    <meta name="description" content="Ứng dụng dịch thuật đa ngôn ngữ lấy cảm hứng từ Shenhe (Genshin Impact) — hỗ trợ 18 ngôn ngữ, OCR từ ảnh, giọng nói và PWA.">
+    <meta name="description" content="Ứng dụng dịch thuật đa ngôn ngữ lấy cảm hứng từ Shenhe (Genshin Impact) — nổi bật với Từ điển thuật ngữ riêng, So sánh 2 nguồn, Dịch ngược kiểm chứng, Phiên âm, Song ngữ và Flashcard ôn tập.">
     <meta name="theme-color" content="#6EB6C7">
-    <meta property="og:title" content="Shenhe Translate - Ứng dụng dịch thuật thông minh">
-    <meta property="og:description" content="Dịch văn bản, hình ảnh (OCR), trang web đa ngôn ngữ với giao diện Glassmorphism chủ đề Shenhe.">
+    <meta property="og:title" content="Shenhe Translate - Dịch thuật đa ngôn ngữ thông minh">
+    <meta property="og:description" content="Không chỉ dịch nhanh: quản lý thuật ngữ game/chuyên ngành, đối chiếu 2 nguồn dịch, kiểm chứng dịch ngược, phiên âm Pinyin/Romaji và ôn tập Flashcard ngay trên trình duyệt.">
     <meta property="og:image" content="assets/shenhe-avatar.jpg">
     <meta property="og:type" content="website">
 
@@ -27,9 +27,10 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
 
-    <!-- OCR Library (Tesseract.js - tải lười khi dùng nhưng sẵn sàng trên CDN) -->
+    <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
     <script src="pwa.js" defer></script>
+    <script src="features.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 <body>
@@ -66,7 +67,7 @@
                 <img src="assets/shenhe-avatar.jpg" alt="Ảnh đại diện Shenhe" class="shenhe-avatar" width="72" height="72">
                 <div class="logo-text">
                     <h1>Shenhe Translate</h1>
-                    <p>Dịch thuật đa ngôn ngữ lấy cảm hứng từ Shenhe</p>
+                    <p>Dịch chuẩn ngữ cảnh • Giữ thuật ngữ riêng • Ôn tập mọi lúc</p>
                 </div>
             </div>
         </header>
@@ -173,6 +174,13 @@
                             <span>Đang dịch...</span>
                         </div>
                         <textarea id="targetText" aria-label="Bản dịch" placeholder="Bản dịch sẽ hiện ở đây..." readonly></textarea>
+                        <div id="romanizationBox" class="romanization-box" hidden>
+                            <span class="romanization-label">Phiên âm:</span>
+                            <span id="romanizationText"></span>
+                            <button type="button" id="copyRomanBtn" class="mini-inline-btn" aria-label="Sao chép phiên âm" title="Sao chép phiên âm">
+                                <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                            </button>
+                        </div>
                         <div class="tools-bar">
                             <span id="translationSource" class="translation-source" aria-live="polite"></span>
                             <div class="actions right">
@@ -188,6 +196,42 @@
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <!-- Thanh công cụ đặc biệt (điểm khác biệt so với Google Dịch) -->
+                <div class="signature-bar" aria-label="Công cụ dịch nâng cao">
+                    <button type="button" id="glossaryBtn" class="chip-btn" title="Quản lý từ điển thuật ngữ riêng (game, truyện, chuyên ngành)">
+                        <i class="fa-solid fa-book-bookmark" aria-hidden="true"></i>
+                        <span>Thuật ngữ</span>
+                        <span id="glossaryCountBadge" class="chip-badge">0</span>
+                    </button>
+                    <button type="button" id="compareBtn" class="chip-btn" title="Đối chiếu song song Google &amp; MyMemory">
+                        <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
+                        <span>So sánh 2 nguồn</span>
+                    </button>
+                    <button type="button" id="backTranslateBtn" class="chip-btn" title="Dịch ngược lại ngôn ngữ gốc để kiểm chứng độ chuẩn nghĩa">
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                        <span>Kiểm chứng ngược</span>
+                    </button>
+                    <button type="button" id="bilingualBtn" class="chip-btn" aria-pressed="false" title="Hiển thị song ngữ tách từng câu để đọc hiểu &amp; học ngoại ngữ">
+                        <i class="fa-solid fa-columns" aria-hidden="true"></i>
+                        <span>Song ngữ</span>
+                    </button>
+                    <button type="button" id="flashcardOpenBtn" class="chip-btn" title="Ôn tập Flashcard từ các bản dịch yêu thích">
+                        <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                        <span>Flashcard</span>
+                    </button>
+                </div>
+
+                <!-- Khung kết quả mở rộng: So sánh / Dịch ngược / Song ngữ -->
+                <div id="insightPanel" class="insight-panel" hidden>
+                    <div class="insight-header">
+                        <span id="insightTitle" class="insight-title"></span>
+                        <button type="button" id="closeInsightBtn" class="close-settings" aria-label="Đóng khung đối chiếu" title="Đóng">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div id="insightBody" class="insight-body"></div>
                 </div>
 
                 <button type="button" id="translateBtn" class="big-btn">
@@ -319,6 +363,9 @@
         <div class="history-panel-header">
             <h3><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Lịch sử dịch</h3>
             <div class="history-header-actions">
+                <button type="button" id="historyFlashcardBtn" class="history-action-btn" aria-label="Ôn tập Flashcard" title="Ôn tập Flashcard">
+                    <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                </button>
                 <button type="button" id="favoriteFilterBtn" class="history-action-btn" aria-label="Chỉ hiện mục yêu thích" aria-pressed="false" title="Lọc yêu thích">
                     <i class="fa-regular fa-star" aria-hidden="true"></i>
                 </button>
@@ -342,5 +389,92 @@
         </div>
         <div id="historyPanelList" class="history-panel-list"></div>
     </aside>
+
+    <!-- Glossary Modal (Từ điển thuật ngữ riêng) -->
+    <div id="glossaryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="glossaryModalTitle" hidden>
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="glossaryModalTitle"><i class="fa-solid fa-book-bookmark" aria-hidden="true"></i> Từ điển thuật ngữ riêng</h3>
+                <button type="button" id="closeGlossaryBtn" class="close-settings" aria-label="Đóng từ điển thuật ngữ" title="Đóng">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <p class="modal-desc">Giữ nguyên hoặc thay thế chính xác tên nhân vật, thuật ngữ game, truyện hoặc từ chuyên ngành khi dịch — điều mà Google Dịch thường dịch lệch nghĩa.</p>
+            <div class="glossary-toolbar">
+                <label class="glossary-switch-label" for="glossaryEnabledToggle">
+                    <input type="checkbox" id="glossaryEnabledToggle" checked>
+                    <span class="toggle-slider" aria-hidden="true"></span>
+                    <span>Áp dụng khi dịch</span>
+                </label>
+                <button type="button" id="loadGenshinPackBtn" class="chip-btn chip-btn-primary">
+                    <i class="fa-solid fa-snowflake" aria-hidden="true"></i>
+                    <span>Nạp gói Genshin</span>
+                </button>
+                <button type="button" id="clearGlossaryBtn" class="chip-btn chip-btn-danger" title="Xóa toàn bộ thuật ngữ">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                    <span>Xóa hết</span>
+                </button>
+            </div>
+            <form id="glossaryForm" class="glossary-form">
+                <input type="text" id="glossarySourceInput" maxlength="80" placeholder="Từ gốc (VD: Traveler)" required aria-label="Thuật ngữ gốc">
+                <i class="fa-solid fa-arrow-right glossary-arrow" aria-hidden="true"></i>
+                <input type="text" id="glossaryTargetInput" maxlength="80" placeholder="Dịch cố định (VD: Nhà Lữ Hành)" required aria-label="Nghĩa cố định">
+                <button type="submit" class="glossary-add-btn" aria-label="Thêm thuật ngữ">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    <span>Thêm</span>
+                </button>
+            </form>
+            <div id="glossaryList" class="glossary-list"></div>
+        </div>
+    </div>
+
+    <!-- Flashcard Modal (Ôn tập từ vựng) -->
+    <div id="flashcardModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="flashcardModalTitle" hidden>
+        <div class="modal-card flashcard-modal-card">
+            <div class="modal-header">
+                <h3 id="flashcardModalTitle"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Ôn tập Flashcard</h3>
+                <button type="button" id="closeFlashcardBtn" class="close-settings" aria-label="Đóng Flashcard" title="Đóng">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <p id="flashcardMeta" class="modal-desc"></p>
+            <div id="flashcardStage" class="flashcard-stage">
+                <div id="flashcardCard" class="flashcard" role="button" tabindex="0" aria-label="Nhấn để lật thẻ Flashcard">
+                    <div class="flashcard-face flashcard-front">
+                        <span id="flashcardFrontLang" class="flashcard-lang"></span>
+                        <div id="flashcardFrontText" class="flashcard-text"></div>
+                        <span class="flashcard-tip">Nhấn hoặc ấn Space để lật thẻ</span>
+                    </div>
+                    <div class="flashcard-face flashcard-back">
+                        <span id="flashcardBackLang" class="flashcard-lang"></span>
+                        <div id="flashcardBackText" class="flashcard-text"></div>
+                        <span class="flashcard-tip">Nhấn để quay lại mặt trước</span>
+                    </div>
+                </div>
+            </div>
+            <div id="flashcardEmpty" class="history-empty" hidden>
+                Hãy dịch và đánh dấu sao (⭐) ít nhất 1 mục trong Lịch sử để bắt đầu ôn tập Flashcard!
+            </div>
+            <div class="flashcard-controls" id="flashcardControls">
+                <button type="button" id="flashcardPrevBtn" class="chip-btn" aria-label="Thẻ trước">
+                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                    <span>Trước</span>
+                </button>
+                <button type="button" id="flashcardSpeakBtn" class="chip-btn" aria-label="Nghe phát âm thẻ hiện tại">
+                    <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
+                    <span>Nghe</span>
+                </button>
+                <span id="flashcardCounter" class="flashcard-counter">0 / 0</span>
+                <button type="button" id="flashcardFlipBtn" class="chip-btn chip-btn-primary" aria-label="Lật thẻ">
+                    <i class="fa-solid fa-repeat" aria-hidden="true"></i>
+                    <span>Lật</span>
+                </button>
+                <button type="button" id="flashcardNextBtn" class="chip-btn" aria-label="Thẻ sau">
+                    <span>Tiếp</span>
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

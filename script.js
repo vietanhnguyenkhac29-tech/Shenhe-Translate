@@ -10,7 +10,9 @@ document.addEventListener('DOMContentLoaded', () => {
             target: document.getElementById('targetText'),
             count: document.getElementById('charCount'),
             loader: document.getElementById('loader'),
-            provider: document.getElementById('translationSource')
+            provider: document.getElementById('translationSource'),
+            romanBox: document.getElementById('romanizationBox'),
+            romanText: document.getElementById('romanizationText')
         },
         lang: {
             source: document.getElementById('sourceLang'),
@@ -26,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
             speakSource: document.getElementById('speakSourceBtn'),
             speakTarget: document.getElementById('speakTargetBtn'),
             stopSpeak: document.getElementById('stopSpeakBtn'),
+            copyRoman: document.getElementById('copyRomanBtn'),
             voiceInput: document.getElementById('voiceInputBtn'),
             settings: document.getElementById('settingsBtn'),
             closeSettings: document.getElementById('closeSettingsBtn'),
@@ -285,9 +288,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // --- 5. CÁC NGUỒN DỊCH (GOOGLE GTX + MYMEMORY FALLBACK) ---
+    // --- 5. CÁC NGUỒN DỊCH (GOOGLE GTX + PHIÊN ÂM + MYMEMORY FALLBACK) ---
     async function translateChunkWithGoogle(chunk, sl, tl, signal) {
-        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(chunk)}`;
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&dt=rm&q=${encodeURIComponent(chunk)}`;
         const res = await fetch(url, { signal });
         if (!res.ok) {
             throw new Error(`Google HTTP ${res.status}`);
@@ -296,8 +299,20 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!Array.isArray(data) || !Array.isArray(data[0])) {
             throw new Error('Phản hồi Google không hợp lệ');
         }
+        const textParts = [];
+        const targetRomanParts = [];
+        for (const item of data[0]) {
+            if (!Array.isArray(item)) continue;
+            if (item[0]) {
+                textParts.push(item[0]);
+            } else if (item[2]) {
+                // Phần tử phiên âm (Pinyin / Romaji / Romanization) của bản dịch
+                targetRomanParts.push(item[2]);
+            }
+        }
         return {
-            text: data[0].map((item) => item?.[0] || '').join(''),
+            text: textParts.join(''),
+            romanization: targetRomanParts.join(' ').trim(),
             detectedLang: normalizeLangCode(data[2] || sl)
         };
     }
@@ -305,16 +320,19 @@ document.addEventListener('DOMContentLoaded', () => {
     async function translateWithGoogle(text, sl, tl, signal) {
         const chunks = splitIntoChunks(text, 1500);
         const results = [];
+        const romanResults = [];
         let detected = sl;
 
         for (let i = 0; i < chunks.length; i++) {
             const out = await translateChunkWithGoogle(chunks[i], sl, tl, signal);
             results.push(out.text);
+            if (out.romanization) romanResults.push(out.romanization);
             if (i === 0 && out.detectedLang) detected = out.detectedLang;
         }
 
         return {
             text: results.join(''),
+            romanization: romanResults.join(' ').trim(),
             detectedLang: detected,
             provider: 'Google'
         };
@@ -462,25 +480,44 @@ document.addEventListener('DOMContentLoaded', () => {
             const tl = UI.lang.target.value;
             const startTime = Date.now();
 
+            // Bảo vệ & thay thế thuật ngữ riêng (Glossary) trước khi gọi API
+            const glossaryApi = window.ShenheFeatures?.glossary;
+            const prepared = glossaryApi
+                ? glossaryApi.protect(text)
+                : { text, tokens: [], appliedCount: 0 };
+
             try {
                 let translation;
                 let usedFallback = false;
 
                 try {
-                    translation = await translateWithGoogle(text, sl, tl, signal);
+                    translation = await translateWithGoogle(prepared.text, sl, tl, signal);
                 } catch (googleErr) {
                     if (signal.aborted) return;
                     if (!settings.autoFallback) throw googleErr;
                     console.warn('Google GTX lỗi, chuyển sang MyMemory dự phòng:', googleErr);
-                    translation = await translateWithMyMemory(text, sl, tl, signal);
+                    translation = await translateWithMyMemory(prepared.text, sl, tl, signal);
                     usedFallback = true;
                 }
 
                 if (signal.aborted) return;
 
+                const finalText = glossaryApi
+                    ? glossaryApi.restore(translation.text, prepared.tokens)
+                    : translation.text;
                 const duration = Date.now() - startTime;
-                UI.text.target.value = translation.text;
+                UI.text.target.value = finalText;
                 hasValidTranslation = true;
+
+                // Hiển thị phiên âm (Pinyin / Romaji / Romanization) nếu có và khác bản dịch thuần
+                const roman = (translation.romanization || '').trim();
+                if (roman && roman.toLowerCase() !== finalText.trim().toLowerCase()) {
+                    UI.text.romanText.textContent = roman;
+                    UI.text.romanBox.hidden = false;
+                } else {
+                    UI.text.romanText.textContent = '';
+                    UI.text.romanBox.hidden = true;
+                }
 
                 const detected = translation.detectedLang && translation.detectedLang !== 'auto'
                     ? translation.detectedLang
@@ -495,11 +532,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     UI.lang.detected.textContent = '';
                 }
 
+                const glossarySuffix = prepared.appliedCount > 0
+                    ? ` • ${prepared.appliedCount} thuật ngữ`
+                    : '';
                 UI.text.provider.textContent = usedFallback
-                    ? `Nguồn: MyMemory (dự phòng) • ${duration}ms`
-                    : `Nguồn: Google • ${duration}ms`;
+                    ? `Nguồn: MyMemory (dự phòng) • ${duration}ms${glossarySuffix}`
+                    : `Nguồn: Google • ${duration}ms${glossarySuffix}`;
 
-                this.addToHistory(text, translation.text, sl === 'auto' ? (detected || 'auto') : sl, tl, duration, translation.provider);
+                this.addToHistory(text, finalText, sl === 'auto' ? (detected || 'auto') : sl, tl, duration, translation.provider);
                 this.incrementTranslationCount();
 
                 // Chuyển về tab Văn bản nếu dịch từ OCR ảnh
@@ -507,8 +547,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     this.activateTab('text');
                 }
 
+                // Tự cập nhật khung Song ngữ nếu người dùng đang bật chế độ đó
+                window.ShenheFeatures?.refreshBilingualIfActive?.();
+
                 showToast(
-                    usedFallback ? '✅ Dịch thành công (nguồn dự phòng MyMemory)' : '✅ Dịch thành công!',
+                    usedFallback
+                        ? '✅ Dịch thành công (nguồn dự phòng MyMemory)'
+                        : (prepared.appliedCount > 0
+                            ? `✅ Dịch thành công (áp dụng ${prepared.appliedCount} thuật ngữ)!`
+                            : '✅ Dịch thành công!'),
                     'success'
                 );
             } catch (err) {
@@ -516,6 +563,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 console.error('Lỗi dịch:', err);
                 hasValidTranslation = false;
                 UI.text.target.value = '';
+                UI.text.romanText.textContent = '';
+                UI.text.romanBox.hidden = true;
                 UI.text.provider.textContent = 'Không thể kết nối máy chủ dịch';
                 if (!navigator.onLine) {
                     showToast('📴 Bạn đang ngoại tuyến, chưa thể dịch', 'error');
@@ -884,6 +933,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
 
+            // Copy phiên âm
+            if (UI.btn.copyRoman) {
+                UI.btn.copyRoman.addEventListener('click', async () => {
+                    const roman = UI.text.romanText.textContent.trim();
+                    if (!roman) return;
+                    try {
+                        await navigator.clipboard.writeText(roman);
+                        showToast('📋 Đã sao chép phiên âm!', 'success');
+                    } catch {
+                        showToast('❌ Không thể sao chép phiên âm', 'error');
+                    }
+                });
+            }
+
             // Paste
             UI.btn.paste.addEventListener('click', async () => {
                 try {
@@ -912,9 +975,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 UI.text.source.value = '';
                 UI.text.target.value = '';
                 UI.text.provider.textContent = '';
+                UI.text.romanText.textContent = '';
+                UI.text.romanBox.hidden = true;
                 UI.lang.detected.textContent = '';
                 lastDetectedLang = null;
                 hasValidTranslation = false;
+                window.ShenheFeatures?.resetInsight?.();
                 updateCharCount();
                 UI.text.source.focus();
                 showToast('🗑️ Đã xóa nội dung', 'success');
@@ -955,6 +1021,7 @@ document.addEventListener('DOMContentLoaded', () => {
             UI.btn.speakSource.addEventListener('click', () => speak(UI.text.source.value, UI.lang.source.value));
             UI.btn.speakTarget.addEventListener('click', () => speak(UI.text.target.value, UI.lang.target.value));
             UI.btn.stopSpeak.addEventListener('click', stopSpeaking);
+            this._speak = speak;
         },
 
         // --- CÀI ĐẶT ---
@@ -1215,6 +1282,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     UI.lang.source.value = selectHasValue(UI.lang.source, normSl) ? normSl : 'auto';
                     if (selectHasValue(UI.lang.target, item.tl)) UI.lang.target.value = item.tl;
                     UI.lang.detected.textContent = '';
+                    UI.text.romanText.textContent = '';
+                    UI.text.romanBox.hidden = true;
                     UI.text.provider.textContent = item.provider ? `Nguồn: ${item.provider}` : '';
                     hasValidTranslation = true;
                     updateCharCount();
@@ -1281,4 +1350,26 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     App.init();
+
+    // Kết nối API nội bộ cho module features.js (Glossary, Compare, Back-Translate, Song ngữ, Flashcard)
+    window.ShenheApp = {
+        getSourceText: () => UI.text.source.value,
+        getTargetText: () => UI.text.target.value,
+        getSourceLang: () => UI.lang.source.value,
+        getTargetLang: () => UI.lang.target.value,
+        getLastDetectedLang: () => lastDetectedLang,
+        hasValidTranslation: () => hasValidTranslation,
+        getLangName: (code) => LANG_NAMES[code] || code,
+        getHistory: () => translationHistory,
+        setTargetResult: (text, providerLabel) => {
+            UI.text.target.value = text;
+            hasValidTranslation = Boolean(text);
+            if (providerLabel) UI.text.provider.textContent = providerLabel;
+        },
+        translateWithGoogle,
+        translateWithMyMemory,
+        speak: (text, lang) => App._speak?.(text, lang),
+        showToast
+    };
+    window.ShenheFeatures?.init?.();
 });

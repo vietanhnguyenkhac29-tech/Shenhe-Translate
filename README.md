@@ -6,7 +6,7 @@
 
 ### Dịch thuật đa ngôn ngữ nhanh gọn, tinh tế và đầy cảm hứng
 
-*Lấy cảm hứng từ vẻ đẹp thanh thoát của **Shenhe (Genshin Impact)** — biến việc dịch văn bản, quét ảnh OCR và khám phá ngôn ngữ mỗi ngày trở thành một trải nghiệm nhẹ nhàng, mượt mà và dễ chịu.*
+*Lấy cảm hứng từ vẻ đẹp thanh thoát của **Shenhe (Genshin Impact)** — không chỉ dịch nhanh, mà còn giữ đúng thuật ngữ riêng, đối chiếu 2 nguồn dịch, kiểm chứng dịch ngược, hiện phiên âm Pinyin/Romaji và ôn tập Flashcard ngay trên trình duyệt.*
 
 <p>
   <a href="https://vietanhnguyenkhac29-tech.github.io/Shenhe-Translate/">
@@ -36,12 +36,35 @@ Dịch thuật không nhất thiết phải khô khan với những ô chữ tr�
 
 ---
 
+## ⚔️ Shenhe Translate khác gì so với Google Dịch?
+
+Google Dịch rất mạnh về độ phủ ngôn ngữ và ứng dụng di động gốc — nhưng nếu bạn **dịch game/truyện, đọc tài liệu ngoại ngữ, làm việc cần kiểm chứng độ chính xác, hoặc học từ vựng**, đây là những điều **Shenhe Translate** làm khác biệt:
+
+| Nhu cầu thực tế | Google Dịch | Shenhe Translate |
+| --- | --- | --- |
+| Giữ đúng thuật ngữ riêng (game, truyện, chuyên ngành) | ❌ Thường dịch lệch tên riêng/chiêu thức | ✅ **Từ điển thuật ngữ riêng (Custom Glossary)** + gói mẫu *Genshin Impact* bật 1 click |
+| Đối chiếu câu khó khi chưa chắc nghĩa | ❌ Chỉ hiện 1 đáp án duy nhất | ✅ **So sánh song song Google vs MyMemory** + nút *"Dùng bản này"* |
+| Kiểm tra bản dịch có bị lệch nghĩa không | ❌ Phải tự copy đảo chiều thủ công | ✅ **Kiểm chứng dịch ngược 1-click** |
+| Đọc song ngữ từng câu khi học/dịch truyện | ❌ Không có chế độ ghép cặp từng câu | ✅ **Chế độ Song ngữ** tách cặp từng câu gọn rõ |
+| Ôn tập lại từ/câu quan trọng đã dịch | ❌ Chỉ lưu danh sách tra cứu | ✅ **Flashcard 3D lật thẻ + nghe phát âm** từ mục yêu thích (⭐) |
+| Chống gián đoạn khi 1 nguồn gặp giới hạn (`429`) | — | ✅ **Tự động dự phòng Google ↔ MyMemory** |
+| Trải nghiệm giao diện & quyền riêng tư | Nền cơ bản, gắn tài khoản Google | Glassmorphism Sáng/Tối, tuyết rơi GPU, **100% lưu cục bộ trên trình duyệt**, không quảng cáo |
+
+---
+
 ## ✨ Điểm khiến bạn sẽ thích Shenhe Translate
 
 ### ⚡ Dịch nhanh, ổn định & thông minh hơn
 - Hỗ trợ **18 ngôn ngữ phổ biến**: Tự động phát hiện ngôn ngữ nguồn cùng *Tiếng Việt, Anh, Trung (Giản thể), Nhật, Hàn, Pháp, Đức, Tây Ban Nha, Nga, Thái, Ả Rập, Hindi, Indonesia, Malaysia, Bồ Đào Nha, Ý, Hà Lan*.
 - **Cơ chế dự phòng tự động:** Mặc định dùng Google Translate endpoint (`client=gtx`); khi gặp giới hạn tần suất (`HTTP 429`) hoặc gián đoạn mạng, ứng dụng **tự động chuyển sang MyMemory API** (có thể bật/tắt linh hoạt trong Cài đặt) và hiển thị rõ nguồn dịch + thời gian phản hồi.
 - **Đảo ngôn ngữ thông minh:** Tự giải đúng ngôn ngữ vừa phát hiện khi đổi chiều từ chế độ *Tự động*.
+
+### 🧩 Bộ công cụ dịch chuyên sâu (Signature Features)
+- **📖 Từ điển thuật ngữ riêng (Custom Glossary):** Thêm, sửa, xóa, bật/tắt từng cặp từ; kèm sẵn **gói mẫu *Genshin Impact*** (`Traveler → Nhà Lữ Hành`, `Adeptus → Tiên Nhân`, `Primogem → Nguyên Thạch`...). Thuật ngữ được bảo vệ trước và sau khi dịch nên không bao giờ bị dịch lệch!
+- **⚖️ So sánh 2 nguồn song song:** Bấm 1 nút để xem đồng thời bản dịch từ **Google Translate** và **MyMemory API**, chọn bản tự nhiên hơn bằng nút *"Dùng bản này"*.
+- **🔁 Kiểm chứng dịch ngược 1-click:** Dịch ngược bản dịch về ngôn ngữ gốc ngay trong khung mở rộng để phát hiện lỗi lệch nghĩa trước khi gửi email hay đăng bài.
+- **✨ Phiên âm tự động (Pinyin / Romaji / Romanization):** Tự hiển thị dòng phiên âm ngay dưới bản dịch (VD: tiếng Trung, Nhật, Hàn...) kèm nút sao chép riêng.
+- **🗂️ Chế độ Song ngữ & Flashcard 3D:** Tách văn bản thành từng cặp câu gốc–dịch để đọc hiểu, và ôn lại các mục ⭐ yêu thích bằng thẻ Flashcard lật 3D + nghe phát âm (hỗ trợ phím `Space`, `←`, `→`).
 
 ### 🖼️ Quét chữ từ hình ảnh (OCR) siêu tiện
 - Chọn ảnh, **kéo thả**, hoặc **dán thẳng ảnh chụp màn hình bằng `Ctrl + V`** (hỗ trợ tối đa 10 MB).
@@ -124,8 +147,9 @@ Shenhe-Translate/
 │   ├── apple-touch-icon.png   # Biểu tượng iOS 180×180
 │   └── favicon-32.png         # Favicon 32×32
 ├── index.html                 # Cấu trúc giao diện & chuẩn Accessibility (ARIA)
-├── style.css                  # Theme Sáng/Tối, tuyết rơi GPU & Responsive
-├── script.js                  # Dịch thuật, Fallback API, OCR, Voice & Lịch sử
+├── style.css                  # Theme Sáng/Tối, tuyết rơi GPU, Modal & Responsive
+├── script.js                  # Dịch thuật, Phiên âm, Fallback API, OCR, Voice & Lịch sử
+├── features.js                # Glossary, So sánh 2 nguồn, Dịch ngược, Song ngữ & Flashcard
 ├── pwa.js                     # Đăng ký Service Worker & cài đặt ứng dụng
 ├── sw.js                      # Service Worker quản lý cache thông minh
 ├── manifest.json              # Cấu hình PWA (tương thích GitHub Pages)
