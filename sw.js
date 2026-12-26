@@ -1,5 +1,5 @@
 // Service Worker cho Shenhe Translate PWA
-const CACHE_NAME = 'shenhe-translate-v5';
+const CACHE_NAME = 'shenhe-translate-v6';
 
 const STATIC_ASSETS = [
     './',

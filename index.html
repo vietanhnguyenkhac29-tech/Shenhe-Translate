@@ -272,6 +272,14 @@
                             </button>
                         </div>
                         <div class="media-action-group">
+                            <label class="ocr-filter-control" for="ocrFilterSelect" title="Mức lọc bỏ đường nét và ký tự nhiễu">
+                                <span>Lọc:</span>
+                                <select id="ocrFilterSelect" aria-label="Mức lọc nhiễu OCR">
+                                    <option value="strict" selected>Chặt (Ảnh vẽ)</option>
+                                    <option value="balanced">Vừa (Chụp/Tài liệu)</option>
+                                    <option value="all">Tất cả</option>
+                                </select>
+                            </label>
                             <button type="button" id="downloadImageBtn" class="chip-btn chip-btn-primary">
                                 <i class="fa-solid fa-download" aria-hidden="true"></i>
                                 <span>Tải PNG</span>

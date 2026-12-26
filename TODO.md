@@ -1,5 +1,11 @@
 # TODO — Shenhe Translate
 
+## ✅ Đã hoàn thành (v6.0 — OCR Noise Filter & Mobile UX Polish)
+- [x] Nâng cấp `image-translator.js`: tỉa từ rác theo `words` để `bbox` ôm khít chữ thật, bộ lọc chất lượng ký tự đa tầng (lọc ký tự `| \ / = - _`, từ Latin vô nghĩa, bbox quá rộng độ tin cậy thấp), khử chồng lấp bbox và vẽ `<canvas>` 2 lớp (nền trước → chữ sau, không bao giờ cắt cụt chữ dòng trên).
+- [x] Thêm chọn **Mức lọc OCR** (`Chặt` / `Vừa` / `Tất cả`) và checkbox bật/tắt từng dòng chữ ngay bên dưới ảnh (vẽ lại canvas tức thì, không cần quét lại).
+- [x] Sửa 3 điểm UX/CSS trên bản live: `.settings-btn` & `.history-toggle-btn` dùng `position: absolute` ở hàng trên cùng trên mobile `<= 768px` (không bao giờ đè `#targetLang` hay nút loa `#targetText` khi cuộn), toast nằm thoáng ở đáy; tăng tương phản `.chip-btn.active` ở Light Mode (`#0D6E8C → #1589AC`, chữ trắng); nâng `sw.js` lên `shenhe-translate-v6`.
+- [x] Kiểm thử thực tế trên ảnh minh họa không chữ (`test-anime-no-text.jpg`: 0 hộp rác), ảnh comic nhiều nét nhiễu (`test-noisy-comic.png`: giữ đúng 2/2 câu 96%, checkbox bật/tắt tức thì, đổi lọc mượt), Light Mode contrast và cuộn mobile `360px`/`390px`.
+
 ## ✅ Đã hoàn thành (v5.0 — Glacial Cryo UI, In-Place Image & Document Translator)
 - [x] Thiết kế lại toàn diện giao diện **Glacial Cryo** Sáng/Tối (**Ngọc Băng Ban Ngày** & **Đêm Băng Sơn**): bổ sung lớp cực quang `.aurora-layer`, viền sương `.frost-vignette`, kính mờ pha lê, 12 bông tuyết GPU có chiều sâu và điểm nhấn ấn đỏ Shenhe.
 - [x] Tối ưu **Responsive** toàn diện từ `360px` đến `1440px+`: 4 tab nằm gọn trên 1 hàng, không tràn ngang, logo thoáng trên mobile, Toast nằm gọn trên nút Lịch sử.

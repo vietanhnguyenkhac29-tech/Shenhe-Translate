@@ -2420,14 +2420,64 @@ body.dark-mode #imageOriginalPreview {
 }
 
 .chip-btn.active {
-    background: var(--btn-gradient);
-    border-color: transparent;
-    color: #fff;
-    box-shadow: 0 4px 12px rgba(28, 150, 184, 0.28);
+    background: linear-gradient(120deg, #0D6E8C 0%, #1589AC 100%);
+    border-color: #0D6E8C;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(13, 110, 140, 0.34);
 }
 
 .chip-btn.active i {
-    color: #fff;
+    color: #ffffff;
+}
+
+body.dark-mode .chip-btn.active {
+    background: var(--btn-gradient);
+    border-color: rgba(142, 229, 250, 0.45);
+    color: #ffffff;
+}
+
+.ocr-filter-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--input-border);
+    background: var(--surface-bg);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.ocr-filter-control select {
+    border: none;
+    background: transparent;
+    color: var(--text-dark);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+    vertical-align: middle;
+    padding: 2px 0;
+    cursor: pointer;
+    outline: none;
+}
+
+.image-text-pair {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.image-text-pair input[type="checkbox"] {
+    margin-top: 3px;
+    accent-color: var(--primary-color);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.image-text-pair.is-excluded {
+    opacity: 0.5;
+    text-decoration: line-through;
 }
 
 .chip-btn-primary {
@@ -3121,6 +3171,7 @@ body.dark-mode #imageOriginalPreview {
     }
 
     .settings-btn {
+        position: absolute;
         top: 12px;
         left: 12px;
         width: 40px;
@@ -3129,10 +3180,11 @@ body.dark-mode #imageOriginalPreview {
     }
 
     .install-app-btn {
+        position: absolute;
         top: 12px;
-        right: 12px;
+        right: 60px;
         height: 40px;
-        padding: 0 12px;
+        padding: 0 11px;
         font-size: 0.8rem;
     }
 
@@ -3145,23 +3197,27 @@ body.dark-mode #imageOriginalPreview {
     }
 
     .history-toggle-btn {
-        bottom: 16px;
-        right: 16px;
-        width: 46px;
-        height: 46px;
+        position: absolute;
+        top: 12px;
+        bottom: auto;
+        right: 12px;
+        width: 40px;
+        height: 40px;
+        font-size: 1rem;
     }
 
     .history-panel {
-        bottom: 72px;
+        top: 60px;
+        bottom: auto;
         right: 12px;
         left: 12px;
         width: auto;
-        max-height: min(420px, calc(100dvh - 140px));
+        max-height: min(440px, calc(100dvh - 80px));
     }
 
-    /* Đẩy Toast rõ ràng phía trên nút History nổi */
+    /* Đưa Toast xuống đáy thoáng rộng vì nút Lịch sử đã nằm ở góc trên-phải */
     .toast {
-        bottom: 78px;
+        bottom: 18px;
         left: 12px;
         right: 12px;
         max-width: none;
@@ -3177,7 +3233,7 @@ body.dark-mode #imageOriginalPreview {
 /* Mobile vừa (<= 480px): 4 tab icon-trên-chữ luôn nằm gọn 1 hàng */
 @media (max-width: 480px) {
     body {
-        padding: 66px 10px 96px;
+        padding: 66px 10px 44px;
     }
 
     .glass-box {
