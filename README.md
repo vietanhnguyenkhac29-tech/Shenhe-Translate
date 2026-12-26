@@ -19,6 +19,7 @@
     <img src="https://img.shields.io/badge/PWA-Cài_Như_App-2E7D32?style=for-the-badge&logo=pwa&logoColor=white" alt="PWA Ready" />
   </a>
   <img src="https://img.shields.io/badge/Ngôn_Ngữ_Hỗ_Trợ-18-1E2D3D?style=for-the-badge" alt="18 Ngôn ngữ" />
+  <img src="https://img.shields.io/badge/Version-v5.0_Glacial_Cryo-1698BA?style=for-the-badge" alt="Shenhe Translate v5.0" />
 </p>
 
 **[🌐 Mở ứng dụng ngay](https://vietanhnguyenkhac29-tech.github.io/Shenhe-Translate/)** · **[✨ Khám phá tính năng](#-điểm-khiến-bạn-sẽ-thích-shenhe-translate)** · **[🚀 Chạy trên máy](#-tự-chạy-trên-máy-trong-30-giây)** · **[🤝 Đóng góp](#-cùng-nhau-phát-triển)**
@@ -48,7 +49,9 @@ Google Dịch rất mạnh về độ phủ ngôn ngữ và ứng dụng di đ�
 | Đọc song ngữ từng câu khi học/dịch truyện | ❌ Không có chế độ ghép cặp từng câu | ✅ **Chế độ Song ngữ** tách cặp từng câu gọn rõ |
 | Ôn tập lại từ/câu quan trọng đã dịch | ❌ Chỉ lưu danh sách tra cứu | ✅ **Flashcard 3D lật thẻ + nghe phát âm** từ mục yêu thích (⭐) |
 | Chống gián đoạn khi 1 nguồn gặp giới hạn (`429`) | — | ✅ **Tự động dự phòng Google ↔ MyMemory** |
-| Trải nghiệm giao diện & quyền riêng tư | Nền cơ bản, gắn tài khoản Google | Glassmorphism Sáng/Tối, tuyết rơi GPU, **100% lưu cục bộ trên trình duyệt**, không quảng cáo |
+| Dịch ảnh có chữ (meme, truyện, biển hiệu, tài liệu chụp) | Không hỗ trợ dịch giữ bố cục trên web | ✅ **Dịch trực tiếp trên ảnh (In-Place Canvas)** — lấy mẫu màu nền, che chữ gốc sạch sẽ, tự căn chữ & tải PNG |
+| Dịch tài liệu PDF, ZIP & file có cấu trúc | Không bảo toàn cấu trúc JSON/SRT/ZIP | ✅ **Trình dịch Tài liệu v5.0** — hỗ trợ PDF (In/Lưu PDF), ZIP (chọn file cần dịch & đóng gói lại `.zip`), TXT/JSON/SRT/CSV/HTML/Code |
+| Trải nghiệm giao diện & quyền riêng tư | Nền cơ bản, gắn tài khoản Google | **Glacial Cryo Glassmorphism** Sáng/Tối, cực quang & tuyết rơi GPU, **100% lưu cục bộ trên trình duyệt**, không quảng cáo |
 
 ---
 
@@ -66,9 +69,18 @@ Google Dịch rất mạnh về độ phủ ngôn ngữ và ứng dụng di đ�
 - **✨ Phiên âm tự động (Pinyin / Romaji / Romanization):** Tự hiển thị dòng phiên âm ngay dưới bản dịch (VD: tiếng Trung, Nhật, Hàn...) kèm nút sao chép riêng.
 - **🗂️ Chế độ Song ngữ & Flashcard 3D:** Tách văn bản thành từng cặp câu gốc–dịch để đọc hiểu, và ôn lại các mục ⭐ yêu thích bằng thẻ Flashcard lật 3D + nghe phát âm (hỗ trợ phím `Space`, `←`, `→`).
 
-### 🖼️ Quét chữ từ hình ảnh (OCR) siêu tiện
-- Chọn ảnh, **kéo thả**, hoặc **dán thẳng ảnh chụp màn hình bằng `Ctrl + V`** (hỗ trợ tối đa 10 MB).
-- Nhận diện ký tự quang học bằng **Tesseract.js v5**, hiển thị **thanh tiến trình `%` trực quan**, hỗ trợ đầy đủ 17 mã ngôn ngữ OCR và tự động dịch ngay sau khi quét xong.
+### 🖼️ Dịch chữ trực tiếp trên hình ảnh (In-Place Image Translation)
+- Chọn ảnh, **kéo thả**, hoặc **dán thẳng ảnh chụp màn hình bằng `Ctrl + V`** (hỗ trợ PNG, JPG, WebP, BMP, GIF — tối đa 10 MB).
+- Nhận diện chữ kèm tọa độ dòng bằng **Tesseract.js v5** (hiển thị **thanh tiến trình `%` trực quan**, hỗ trợ 17 mã ngôn ngữ OCR).
+- **Vẽ bản dịch đè trực tiếp lên `<canvas>` tại chỗ** (không tự nhảy khỏi tab Hình ảnh): lấy mẫu màu nền viền quanh từng dòng chữ để phủ kín chữ gốc **không bị bóng mờ**, tự chọn màu chữ tương phản sáng/tối (WCAG), tự co giãn & ngắt dòng gọn trong khung.
+- Tích hợp nút **so sánh Ảnh gốc / Đã dịch**, **Tải PNG**, **xem/sao chép danh sách cặp câu ngay bên dưới**, và nút **Gửi sang Văn bản** khi bạn muốn đối chiếu sâu hơn.
+
+### 📄 Trình dịch Tài liệu chuyên nghiệp (PDF, ZIP & File đơn lẻ)
+- Hỗ trợ file tới **25 MB** với khả năng **bảo toàn định dạng thông minh**:
+  - **Văn bản & cấu trúc:** `.txt`, `.md`, `.log` (giữ đoạn văn), `.srt`/`.vtt` (giữ số thứ tự & mốc thời gian `-->`), `.json` (chỉ dịch giá trị chuỗi, giữ nguyên key/số/URL/mã màu), `.csv`, `.html`/`.htm`/`.xml`, `.yaml`/`.yml`/`.ini`, cùng chú thích mã nguồn (`.js`, `.ts`, `.py`, `.css`).
+  - **PDF (`.pdf`):** Dùng **PDF.js** đọc từng trang, tái dựng dòng theo tọa độ Y, tiến trình `Trang x/y`, xem trước song song Gốc–Đã dịch, tải `.txt` hoặc mở bản **In / Lưu PDF** định dạng sạch.
+  - **ZIP (`.zip`):** Dùng **JSZip** liệt kê toàn bộ file có thể dịch (bỏ qua `__MACOSX`/binary/đường dẫn không an toàn) dưới dạng **danh sách checkbox**, dịch tuần tự giữ nguyên cấu trúc thư mục và đóng gói lại thành `<tên>-translated.zip` để tải về (hỗ trợ cả `.pdf` bên trong ZIP).
+- Hỗ trợ **hủy giữa chừng an toàn** bằng `AbortController` và lọc chống XSS nghiêm ngặt trên toàn bộ bản xem trước.
 
 ### 🌐 Dịch cả trang web chỉ với 1 cú nhấp
 - Nhập đường dẫn `http://` hoặc `https://`, kiểm tra định dạng an toàn trước khi mở bản dịch toàn trang trên Google Translate ở tab mới.
@@ -81,11 +93,12 @@ Google Dịch rất mạnh về độ phủ ngôn ngữ và ứng dụng di đ�
 - Lưu cục bộ tối đa **50 bản dịch** trong `localStorage` của trình duyệt (không gửi lên máy chủ của dự án).
 - Hỗ trợ **tìm kiếm tức thì**, **đánh dấu yêu thích (⭐)**, **lọc mục yêu thích**, **ghim bảng lịch sử**, **sao chép/xóa từng dòng** và **xuất file `.txt`** để ôn tập bất cứ lúc nào.
 
-### 🎨 Giao diện tinh tế, mượt mà trên mọi thiết bị
-- **Chế độ Sáng / Tối** dịu mắt (lần đầu mở sẽ tự đồng bộ theo giao diện hệ thống của bạn).
-- **Hiệu ứng tuyết rơi GPU** nhẹ nhàng, có công tắc bật/tắt riêng và tự tôn trọng chế độ giảm chuyển động (`prefers-reduced-motion`).
+### 🎨 Giao diện Glacial Cryo tinh tế, mượt mà trên mọi thiết bị
+- **Hai bảng màu Băng Sơn đặc trưng:** Chế độ Sáng (**Ngọc Băng Ban Ngày** — kính mờ pha lê xanh băng dịu mắt) và Chế độ Tối (**Đêm Băng Sơn** — nền xanh đêm Bắc Cực kết hợp ánh cực quang), điểm xuyết dấu ấn dây đỏ đặc trưng của Shenhe.
+- **Lớp khí quyển `.aurora-layer` & `.frost-vignette`**, **12 bông tuyết GPU có chiều sâu** (bật/tắt riêng, tự tôn trọng `prefers-reduced-motion`).
 - Tùy chọn **Giảm hiệu ứng mờ** giúp chạy mượt cả trên điện thoại cấu hình vừa.
-- **Cài đặt như ứng dụng (PWA):** Thêm ngay ra màn hình chính trên điện thoại hoặc máy tính nhờ `manifest.json` và Service Worker tối ưu.
+- **Responsive sắc nét từ `360px` đến `1440px+`:** 4 tab (*Văn bản · Hình ảnh · Tài liệu · Trang web*) nằm gọn trên **1 hàng duy nhất** không tràn ngang, thông báo Toast nằm gọn trên nút Lịch sử.
+- **Cài đặt như ứng dụng (PWA):** Thêm ngay ra màn hình chính trên điện thoại hoặc máy tính nhờ `manifest.json` và Service Worker `shenhe-translate-v5`.
 
 ---
 
@@ -93,12 +106,14 @@ Google Dịch rất mạnh về độ phủ ngôn ngữ và ứng dụng di đ�
 
 ```mermaid
 flowchart LR
-    A["Nhập văn bản / Dán ảnh OCR / Giọng nói"] --> B["Shenhe Translate UI"]
-    B --> C{"Google Translate (gtx)"}
-    C -- "Thành công" --> E["Hiển thị bản dịch + Nguồn + Thời gian"]
+    A["Văn bản / Giọng nói"] --> B["Shenhe Translate Core"]
+    A2["Ảnh (OCR In-Place)"] --> B
+    A3["Tài liệu (PDF / ZIP / Text)"] --> B
+    B --> C{"Bảo vệ Glossary → Google GTX"}
+    C -- "Thành công" --> E["Khôi phục Glossary + Kết quả"]
     C -- "Lỗi mạng / 429" --> D["MyMemory API (Dự phòng)"]
     D --> E
-    E --> F["Lưu cục bộ vào trình duyệt (localStorage)"]
+    E --> F["Canvas / File đã dịch / localStorage"]
 ```
 
 ---
@@ -129,9 +144,10 @@ flowchart LR
 | Giao diện | HTML5, CSS3 (Grid, Flexbox, CSS Variables, Glassmorphism) |
 | Logic | JavaScript ES6+ thuần, Fetch API, `AbortController` |
 | Dịch thuật | Google Translate endpoint (`client=gtx`) + MyMemory API |
-| OCR | [Tesseract.js v5](https://github.com/naptha/tesseract.js) |
+| OCR & Ảnh | [Tesseract.js v5](https://github.com/naptha/tesseract.js) + HTML5 Canvas (In-Place Rendering) |
+| Tài liệu & Lưu trữ nén | [PDF.js 3.11.174](https://mozilla.github.io/pdf.js/) + [JSZip 3.10.1](https://stuk.github.io/jszip/) |
 | Giọng nói | Web Speech API (`SpeechRecognition` & `SpeechSynthesis`) |
-| Lưu trữ & PWA | `localStorage`, Web App Manifest, Service Worker (`Network-First` cho mã nguồn) |
+| Lưu trữ & PWA | `localStorage`, Web App Manifest, Service Worker `shenhe-translate-v5` (`Network-First` cho mã nguồn) |
 | Font & Icon | Google Fonts (`Cinzel`, `Inter`), Font Awesome 6.4 |
 
 ---
@@ -146,12 +162,14 @@ Shenhe-Translate/
 │   ├── icon-512.png           # Biểu tượng PWA vuông 512×512 (any & maskable)
 │   ├── apple-touch-icon.png   # Biểu tượng iOS 180×180
 │   └── favicon-32.png         # Favicon 32×32
-├── index.html                 # Cấu trúc giao diện & chuẩn Accessibility (ARIA)
-├── style.css                  # Theme Sáng/Tối, tuyết rơi GPU, Modal & Responsive
-├── script.js                  # Dịch thuật, Phiên âm, Fallback API, OCR, Voice & Lịch sử
-├── features.js                # Glossary, So sánh 2 nguồn, Dịch ngược, Song ngữ & Flashcard
+├── index.html                 # Cấu trúc 4 tab, Modal, lớp cực quang/băng giá & chuẩn ARIA
+├── style.css                  # Hệ màu Glacial Cryo Sáng/Tối, tuyết rơi GPU & Responsive 360px+
+├── script.js                  # Core App Controller, API ShenheApp, translateSmart, Voice & Lịch sử
+├── features.js                # Glossary, So sánh 2 nguồn, Dịch ngược, Song ngữ & Flashcard 3D
+├── image-translator.js        # Engine OCR & vẽ bản dịch trực tiếp lên Canvas (In-Place)
+├── doc-translator.js          # Engine dịch tài liệu PDF, ZIP & các định dạng văn bản/mã nguồn
 ├── pwa.js                     # Đăng ký Service Worker & cài đặt ứng dụng
-├── sw.js                      # Service Worker quản lý cache thông minh
+├── sw.js                      # Service Worker v5 quản lý cache tĩnh & CDN thông minh
 ├── manifest.json              # Cấu hình PWA (tương thích GitHub Pages)
 ├── README.md                  # Tài liệu giới thiệu dự án
 ├── TODO.md                    # Ghi chú hoàn thiện & lộ trình phát triển
@@ -182,10 +200,10 @@ python -m http.server 8000
 
 ## 🗺️ Hướng phát triển tiếp theo
 
-- [ ] Hiển thị phiên âm **Pinyin / Romaji** khi dịch tiếng Trung, tiếng Nhật.
 - [ ] Tùy chọn kết nối API key cá nhân (nhập trực tiếp trên trình duyệt, lưu cục bộ) cho nhu cầu dịch nâng cao.
 - [ ] Hỗ trợ chuyển đổi ngôn ngữ hiển thị của chính giao diện (Tiếng Việt / English).
 - [ ] Thêm chế độ xuất lịch sử dạng JSON / CSV bên cạnh TXT.
+- [ ] Cho phép chỉnh sửa trực tiếp văn bản trên từng vùng `<canvas>` trước khi tải ảnh PNG.
 
 ---
 

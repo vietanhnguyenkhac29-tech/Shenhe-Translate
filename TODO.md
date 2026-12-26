@@ -1,5 +1,14 @@
 # TODO — Shenhe Translate
 
+## ✅ Đã hoàn thành (v5.0 — Glacial Cryo UI, In-Place Image & Document Translator)
+- [x] Thiết kế lại toàn diện giao diện **Glacial Cryo** Sáng/Tối (**Ngọc Băng Ban Ngày** & **Đêm Băng Sơn**): bổ sung lớp cực quang `.aurora-layer`, viền sương `.frost-vignette`, kính mờ pha lê, 12 bông tuyết GPU có chiều sâu và điểm nhấn ấn đỏ Shenhe.
+- [x] Tối ưu **Responsive** toàn diện từ `360px` đến `1440px+`: 4 tab nằm gọn trên 1 hàng, không tràn ngang, logo thoáng trên mobile, Toast nằm gọn trên nút Lịch sử.
+- [x] Tách module `image-translator.js` — **Dịch trực tiếp trên ảnh (In-Place Canvas)**: OCR Tesseract.js có tọa độ `bbox`, gom lô dịch nhanh qua `ShenheApp.translateSmart`, lấy mẫu màu nền viền phủ kín (`PATCH_ALPHA = 1`, `PATCH_PAD = 5`, hết hẳn bóng mờ chữ gốc), tự chọn màu chữ tương phản WCAG, tự co giãn/ngắt dòng, chuyển đổi Ảnh gốc / Đã dịch, tải PNG, tóm tắt văn bản nội tuyến và nút **Gửi sang Văn bản**.
+- [x] Tách module `doc-translator.js` — **Trình dịch Tài liệu** (tối đa 25 MB, hủy qua `AbortController`): hỗ trợ file đơn lẻ (`.txt`, `.md`, `.csv`, `.json`, `.srt`, `.vtt`, `.html`/`.xml`, `.yaml`/`.ini`, chú thích `.js`/`.ts`/`.py`/`.css`), **PDF** (PDF.js 3.11.174 + xem trước từng trang + tải `.txt` + **In / Lưu PDF**), và **ZIP** (JSZip 3.10.1 + danh sách checkbox chọn file + bảo toàn cấu trúc thư mục + đóng gói lại `-translated.zip`).
+- [x] Tái cấu trúc `script.js`: xóa logic OCR cũ tránh xung đột, cập nhật `activateTab` cho đủ 4 tab (`text`/`image`/`document`/`website`), thêm helper dùng chung `translateSmart` và mở rộng contract `window.ShenheApp`.
+- [x] Cập nhật `index.html` (4 tab, CDN PDF.js/JSZip, `#imageWorkspace`, `#docPanel`) và nâng `sw.js` lên `shenhe-translate-v5`.
+- [x] Kiểm thử toàn diện End-to-End bằng Chrome CDP: **27/27 PASS**, 0 lỗi console, 0 cảnh báo, 0 lỗi HTTP >=400, kiểm tra ảnh chụp màn hình trên Light/Dark/Image/PDF/ZIP/`360×740`, đã xác nhận sửa sạch lỗi bóng mờ OCR.
+
 ## ✅ Đã hoàn thành (v4.0 — Signature Features & Full QA)
 - [x] Tách module `features.js` sạch sẽ, bump Service Worker lên `shenhe-translate-v4`.
 - [x] Phiên âm tự động (Pinyin / Romaji / Romanization) lấy từ `dt=rm` + nút sao chép riêng.
@@ -29,6 +38,6 @@
 - [x] Thêm ARIA labels, `role="tablist"/"tab"/"tabpanel"/"dialog"`, `focus-visible` và tùy chọn Giảm hiệu ứng mờ.
 
 ## 🔜 Đề xuất tiếp theo
-- [ ] Hiển thị phiên âm Pinyin/Romaji cho tiếng Trung/Nhật.
 - [ ] Tùy chọn nhập API key riêng (DeepL / Gemini) lưu cục bộ nếu người dùng cần dịch AI chất lượng cao.
 - [ ] Hỗ trợ đa ngôn ngữ cho chính giao diện web (Việt / Anh).
+- [ ] Cho phép sửa nhanh nội dung từng hộp chữ trực tiếp trên ảnh trước khi xuất PNG.

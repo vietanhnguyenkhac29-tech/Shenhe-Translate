@@ -1,7 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
     const MAX_CHARS = 5000;
     const MAX_HISTORY_ITEMS = 50;
-    const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
 
     // --- 1. KHAI BÁO CÁC PHẦN TỬ GIAO DIỆN ---
     const UI = {
@@ -37,21 +36,11 @@ document.addEventListener('DOMContentLoaded', () => {
             pinHistory: document.getElementById('pinHistoryBtn'),
             clearHistoryPanel: document.getElementById('clearHistoryPanelBtn'),
             favoriteFilter: document.getElementById('favoriteFilterBtn'),
-            exportHistory: document.getElementById('exportHistoryBtn'),
-            removeImage: document.getElementById('removeImageBtn')
+            exportHistory: document.getElementById('exportHistoryBtn')
         },
         tabs: {
             buttons: document.querySelectorAll('.tab-btn'),
             panels: document.querySelectorAll('.tab-panel')
-        },
-        image: {
-            dropZone: document.getElementById('dropZone'),
-            input: document.getElementById('imageInput'),
-            preview: document.getElementById('imagePreview'),
-            container: document.getElementById('imagePreviewContainer'),
-            progressWrap: document.getElementById('ocrProgress'),
-            progressBar: document.getElementById('ocrProgressBar'),
-            status: document.getElementById('ocrStatus')
         },
         web: {
             url: document.getElementById('websiteUrl'),
@@ -175,7 +164,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let translateTimeout = null;
     let toastTimeout = null;
     let activeController = null;
-    let currentObjectUrl = null;
     let lastDetectedLang = null;
     let hasValidTranslation = false;
     let showFavoritesOnly = false;
@@ -377,18 +365,65 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
+    /**
+     * Dịch thông minh có bảo vệ thuật ngữ Glossary và tự động fallback sang MyMemory khi Google lỗi.
+     * Trả về { text, detectedLang, provider, usedFallback, appliedCount, romanization }.
+     */
+    async function translateSmart(text, sl, tl, signal) {
+        const rawText = String(text ?? '');
+        if (!rawText.trim()) {
+            return {
+                text: rawText,
+                detectedLang: sl,
+                provider: 'none',
+                usedFallback: false,
+                appliedCount: 0,
+                romanization: ''
+            };
+        }
+
+        const glossaryApi = window.ShenheFeatures?.glossary;
+        const prepared = glossaryApi
+            ? glossaryApi.protect(rawText)
+            : { text: rawText, tokens: [], appliedCount: 0 };
+
+        let translation;
+        let usedFallback = false;
+
+        try {
+            translation = await translateWithGoogle(prepared.text, sl, tl, signal);
+        } catch (googleErr) {
+            if (signal?.aborted) throw googleErr;
+            if (settings.autoFallback === false) throw googleErr;
+            console.warn('Google GTX lỗi, chuyển sang MyMemory dự phòng:', googleErr);
+            translation = await translateWithMyMemory(prepared.text, sl, tl, signal);
+            usedFallback = true;
+        }
+
+        const finalText = glossaryApi
+            ? glossaryApi.restore(translation.text, prepared.tokens)
+            : translation.text;
+
+        return {
+            text: finalText,
+            detectedLang: translation.detectedLang,
+            provider: translation.provider || (usedFallback ? 'MyMemory' : 'Google'),
+            usedFallback,
+            appliedCount: prepared.appliedCount || 0,
+            romanization: (translation.romanization || '').trim()
+        };
+    }
+
     // --- 6. APP CONTROLLER ---
     const App = {
         init() {
             this.loadSettings();
             this.setupTabs();
             this.setupTranslation();
-            this.setupImageOCR();
             this.setupWebTranslate();
             this.setupUtilities();
             this.setupVoiceInput();
             this.setupKeyboardShortcuts();
-            this.setupDragDrop();
             this.setupSettings();
             this.setupHistoryPanel();
             this.updateStats();
@@ -438,13 +473,22 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         activateTab(tabId) {
+            const panelMap = {
+                text: 'textPanel',
+                image: 'imagePanel',
+                document: 'docPanel',
+                website: 'websitePanel'
+            };
+            const resolved = Object.prototype.hasOwnProperty.call(panelMap, tabId) ? tabId : 'text';
+            const targetPanelId = panelMap[resolved];
+
             UI.tabs.buttons.forEach((btn) => {
-                const isActive = btn.getAttribute('data-tab') === tabId;
+                const isActive = btn.getAttribute('data-tab') === resolved;
                 btn.classList.toggle('active', isActive);
                 btn.setAttribute('aria-selected', String(isActive));
             });
             UI.tabs.panels.forEach((panel) => {
-                panel.classList.toggle('active', panel.id === `${tabId}Panel`);
+                panel.classList.toggle('active', panel.id === targetPanelId);
             });
         },
 
@@ -480,37 +524,19 @@ document.addEventListener('DOMContentLoaded', () => {
             const tl = UI.lang.target.value;
             const startTime = Date.now();
 
-            // Bảo vệ & thay thế thuật ngữ riêng (Glossary) trước khi gọi API
-            const glossaryApi = window.ShenheFeatures?.glossary;
-            const prepared = glossaryApi
-                ? glossaryApi.protect(text)
-                : { text, tokens: [], appliedCount: 0 };
-
             try {
-                let translation;
-                let usedFallback = false;
-
-                try {
-                    translation = await translateWithGoogle(prepared.text, sl, tl, signal);
-                } catch (googleErr) {
-                    if (signal.aborted) return;
-                    if (!settings.autoFallback) throw googleErr;
-                    console.warn('Google GTX lỗi, chuyển sang MyMemory dự phòng:', googleErr);
-                    translation = await translateWithMyMemory(prepared.text, sl, tl, signal);
-                    usedFallback = true;
-                }
-
+                const result = await translateSmart(text, sl, tl, signal);
                 if (signal.aborted) return;
 
-                const finalText = glossaryApi
-                    ? glossaryApi.restore(translation.text, prepared.tokens)
-                    : translation.text;
+                const finalText = result.text;
+                const usedFallback = result.usedFallback;
+                const appliedCount = result.appliedCount;
                 const duration = Date.now() - startTime;
                 UI.text.target.value = finalText;
                 hasValidTranslation = true;
 
                 // Hiển thị phiên âm (Pinyin / Romaji / Romanization) nếu có và khác bản dịch thuần
-                const roman = (translation.romanization || '').trim();
+                const roman = (result.romanization || '').trim();
                 if (roman && roman.toLowerCase() !== finalText.trim().toLowerCase()) {
                     UI.text.romanText.textContent = roman;
                     UI.text.romanBox.hidden = false;
@@ -519,8 +545,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     UI.text.romanBox.hidden = true;
                 }
 
-                const detected = translation.detectedLang && translation.detectedLang !== 'auto'
-                    ? translation.detectedLang
+                const detected = result.detectedLang && result.detectedLang !== 'auto'
+                    ? result.detectedLang
                     : null;
 
                 if (sl === 'auto' && detected) {
@@ -532,20 +558,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     UI.lang.detected.textContent = '';
                 }
 
-                const glossarySuffix = prepared.appliedCount > 0
-                    ? ` • ${prepared.appliedCount} thuật ngữ`
+                const glossarySuffix = appliedCount > 0
+                    ? ` • ${appliedCount} thuật ngữ`
                     : '';
                 UI.text.provider.textContent = usedFallback
                     ? `Nguồn: MyMemory (dự phòng) • ${duration}ms${glossarySuffix}`
                     : `Nguồn: Google • ${duration}ms${glossarySuffix}`;
 
-                this.addToHistory(text, finalText, sl === 'auto' ? (detected || 'auto') : sl, tl, duration, translation.provider);
+                this.addToHistory(text, finalText, sl === 'auto' ? (detected || 'auto') : sl, tl, duration, result.provider);
                 this.incrementTranslationCount();
-
-                // Chuyển về tab Văn bản nếu dịch từ OCR ảnh
-                if (!document.getElementById('textPanel').classList.contains('active')) {
-                    this.activateTab('text');
-                }
 
                 // Tự cập nhật khung Song ngữ nếu người dùng đang bật chế độ đó
                 window.ShenheFeatures?.refreshBilingualIfActive?.();
@@ -553,8 +574,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 showToast(
                     usedFallback
                         ? '✅ Dịch thành công (nguồn dự phòng MyMemory)'
-                        : (prepared.appliedCount > 0
-                            ? `✅ Dịch thành công (áp dụng ${prepared.appliedCount} thuật ngữ)!`
+                        : (appliedCount > 0
+                            ? `✅ Dịch thành công (áp dụng ${appliedCount} thuật ngữ)!`
                             : '✅ Dịch thành công!'),
                     'success'
                 );
@@ -601,147 +622,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
             });
-        },
-
-        // --- OCR TỪ ẢNH ---
-        clearImagePreview() {
-            if (currentObjectUrl) {
-                URL.revokeObjectURL(currentObjectUrl);
-                currentObjectUrl = null;
-            }
-            UI.image.preview.src = '';
-            UI.image.input.value = '';
-            UI.image.container.hidden = true;
-            UI.image.progressWrap.hidden = true;
-            UI.image.progressBar.style.width = '0%';
-            UI.image.status.textContent = '';
-        },
-
-        setupImageOCR() {
-            UI.image.dropZone.addEventListener('click', () => UI.image.input.click());
-            UI.image.dropZone.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    UI.image.input.click();
-                }
-            });
-
-            UI.image.input.addEventListener('change', (e) => {
-                const file = e.target.files?.[0];
-                if (file) this.processImage(file);
-            });
-
-            UI.btn.removeImage.addEventListener('click', () => this.clearImagePreview());
-
-            // Hỗ trợ dán ảnh trực tiếp bằng Ctrl+V khi đang ở tab Hình ảnh
-            document.addEventListener('paste', (e) => {
-                const isImageTabActive = document.getElementById('imagePanel').classList.contains('active');
-                if (!isImageTabActive) return;
-                const items = e.clipboardData?.items;
-                if (!items) return;
-                for (const item of items) {
-                    if (item.type.startsWith('image/')) {
-                        const file = item.getAsFile();
-                        if (file) {
-                            e.preventDefault();
-                            this.processImage(file);
-                            break;
-                        }
-                    }
-                }
-            });
-        },
-
-        setupDragDrop() {
-            const dropZone = UI.image.dropZone;
-
-            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((eventName) => {
-                dropZone.addEventListener(eventName, (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                });
-            });
-
-            ['dragenter', 'dragover'].forEach((eventName) => {
-                dropZone.addEventListener(eventName, () => dropZone.classList.add('dragover'));
-            });
-
-            ['dragleave', 'drop'].forEach((eventName) => {
-                dropZone.addEventListener(eventName, () => dropZone.classList.remove('dragover'));
-            });
-
-            dropZone.addEventListener('drop', (e) => {
-                const file = e.dataTransfer?.files?.[0];
-                if (!file) return;
-                this.processImage(file);
-            });
-        },
-
-        async processImage(file) {
-            if (!file.type.startsWith('image/')) {
-                showToast('⚠️ Vui lòng chọn đúng tệp hình ảnh', 'warning');
-                return;
-            }
-            if (file.size > MAX_IMAGE_BYTES) {
-                showToast('⚠️ Ảnh quá lớn (tối đa 10 MB)', 'warning');
-                return;
-            }
-            if (typeof Tesseract === 'undefined') {
-                showToast('❌ Thư viện OCR chưa tải xong, hãy kiểm tra mạng!', 'error');
-                return;
-            }
-
-            if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
-            currentObjectUrl = URL.createObjectURL(file);
-
-            UI.image.preview.src = currentObjectUrl;
-            UI.image.container.hidden = false;
-            UI.image.progressWrap.hidden = false;
-            UI.image.progressBar.style.width = '0%';
-            UI.image.status.textContent = '❄️ Đang chuẩn bị quét chữ...';
-
-            const ocrLang = OCR_LANG_MAP[UI.lang.source.value] || 'eng';
-
-            try {
-                const { data: { text } } = await Tesseract.recognize(file, ocrLang, {
-                    logger: (msg) => {
-                        if (typeof msg.progress === 'number') {
-                            const pct = Math.round(msg.progress * 100);
-                            UI.image.progressBar.style.width = `${pct}%`;
-                            if (msg.status === 'recognizing text') {
-                                UI.image.status.textContent = `❄️ Đang nhận diện chữ: ${pct}%`;
-                            } else {
-                                UI.image.status.textContent = `❄️ Đang tải dữ liệu OCR: ${pct}%`;
-                            }
-                        }
-                    }
-                });
-
-                const cleaned = (text || '').trim();
-                if (!cleaned) {
-                    UI.image.status.textContent = '⚠️ Không tìm thấy chữ rõ ràng trong ảnh.';
-                    showToast('⚠️ Không tìm thấy chữ trong ảnh', 'warning');
-                    return;
-                }
-
-                const finalText = cleaned.length > MAX_CHARS ? cleaned.slice(0, MAX_CHARS) : cleaned;
-                UI.text.source.value = finalText;
-                updateCharCount();
-                UI.image.progressBar.style.width = '100%';
-                UI.image.status.textContent = '✅ Đã quét xong! Đang dịch...';
-
-                if (cleaned.length > MAX_CHARS) {
-                    showToast(`⚠️ Nội dung dài đã được cắt còn ${MAX_CHARS} ký tự`, 'warning');
-                } else {
-                    showToast('✅ Quét chữ từ ảnh thành công!', 'success');
-                }
-
-                await this.performTranslation(finalText);
-            } catch (err) {
-                console.error('OCR lỗi:', err);
-                UI.image.status.textContent = '❌ Không đọc được ảnh. Vui lòng thử ảnh rõ hơn.';
-                showToast('❌ Không đọc được ảnh!', 'error');
-            }
         },
 
         // --- DỊCH WEBSITE ---
@@ -1351,7 +1231,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     App.init();
 
-    // Kết nối API nội bộ cho module features.js (Glossary, Compare, Back-Translate, Song ngữ, Flashcard)
+    // Kết nối API nội bộ cho các module (features.js, image-translator.js, doc-translator.js)
     window.ShenheApp = {
         getSourceText: () => UI.text.source.value,
         getTargetText: () => UI.text.target.value,
@@ -1360,6 +1240,7 @@ document.addEventListener('DOMContentLoaded', () => {
         getLastDetectedLang: () => lastDetectedLang,
         hasValidTranslation: () => hasValidTranslation,
         getLangName: (code) => LANG_NAMES[code] || code,
+        getOcrLang: () => OCR_LANG_MAP[UI.lang.source.value] || 'eng',
         getHistory: () => translationHistory,
         setTargetResult: (text, providerLabel) => {
             UI.text.target.value = text;
@@ -1368,8 +1249,34 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         translateWithGoogle,
         translateWithMyMemory,
+        translateSmart,
+        sendToTextTab: (src, dst, label) => {
+            const rawSrc = String(src ?? '');
+            const clipped = rawSrc.length > MAX_CHARS;
+            UI.text.source.value = clipped ? rawSrc.slice(0, MAX_CHARS) : rawSrc;
+            UI.text.target.value = String(dst ?? '');
+            hasValidTranslation = Boolean(dst);
+            UI.text.romanText.textContent = '';
+            UI.text.romanBox.hidden = true;
+            UI.lang.detected.textContent = '';
+            lastDetectedLang = null;
+            UI.text.provider.textContent = label ? `Nguồn: ${label}` : '';
+            updateCharCount();
+            App.activateTab('text');
+            window.ShenheFeatures?.refreshBilingualIfActive?.();
+            if (clipped) {
+                showToast(`⚠️ Nội dung gốc dài đã được cắt còn ${MAX_CHARS} ký tự`, 'warning');
+            }
+        },
+        activateTab: (tabId) => App.activateTab(tabId),
         speak: (text, lang) => App._speak?.(text, lang),
-        showToast
+        showToast,
+        addToHistory: (source, target, sl, tl, duration, provider) =>
+            App.addToHistory(source, target, sl, tl, duration, provider),
+        incrementTranslationCount: () => App.incrementTranslationCount()
     };
+
     window.ShenheFeatures?.init?.();
+    window.ShenheImageTranslator?.init?.();
+    window.ShenheDocTranslator?.init?.();
 });

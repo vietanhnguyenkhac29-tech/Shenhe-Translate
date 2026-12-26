@@ -29,13 +29,19 @@
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
     <script src="pwa.js" defer></script>
     <script src="features.js" defer></script>
+    <script src="image-translator.js" defer></script>
+    <script src="doc-translator.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 <body>
     <div class="bg-overlay" aria-hidden="true"></div>
     <div class="bg-scrim" aria-hidden="true"></div>
+    <div class="aurora-layer" aria-hidden="true"></div>
+    <div class="frost-vignette" aria-hidden="true"></div>
     <div class="snowflakes" aria-hidden="true">
         <div class="snowflake">❅</div>
         <div class="snowflake">❆</div>
@@ -82,6 +88,10 @@
                 <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="imagePanel" id="tabImage" data-tab="image">
                     <i class="fa-regular fa-image" aria-hidden="true"></i>
                     <span class="tab-label">Hình ảnh</span>
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="docPanel" id="tabDocument" data-tab="document">
+                    <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+                    <span class="tab-label">Tài liệu</span>
                 </button>
                 <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="websitePanel" id="tabWebsite" data-tab="website">
                     <i class="fa-solid fa-globe" aria-hidden="true"></i>
@@ -240,26 +250,105 @@
                 </button>
             </section>
 
-            <!-- Image OCR Panel -->
+            <!-- Image In-Place Translation Panel -->
             <section id="imagePanel" class="tab-panel" role="tabpanel" aria-labelledby="tabImage">
-                <div class="upload-area" id="dropZone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả ảnh để quét chữ">
+                <div class="upload-area" id="dropZone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả ảnh để dịch trực tiếp">
                     <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
                     <p class="upload-title">Nhấn để tải ảnh lên hoặc kéo thả vào đây</p>
-                    <p class="sub-text">Hỗ trợ PNG, JPG, WebP (tối đa 10 MB) • Có thể dán ảnh bằng Ctrl+V</p>
+                    <p class="sub-text">Hỗ trợ PNG, JPG, WebP (tối đa 10 MB) • Dịch trực tiếp trên ảnh • Dán bằng Ctrl+V</p>
                     <input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" hidden>
                 </div>
 
-                <div id="imagePreviewContainer" class="image-preview-container" hidden>
-                    <div class="image-preview-wrapper">
-                        <img id="imagePreview" src="" alt="Ảnh xem trước để quét OCR">
-                        <button type="button" id="removeImageBtn" class="remove-image-btn" aria-label="Xóa ảnh" title="Xóa ảnh">
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                        </button>
+                <div id="imageWorkspace" class="image-workspace" hidden>
+                    <div class="media-toolbar" role="toolbar" aria-label="Công cụ ảnh đã dịch">
+                        <div class="media-view-group" role="group" aria-label="Chế độ xem ảnh">
+                            <button type="button" id="imageViewOriginalBtn" class="chip-btn" aria-pressed="false">
+                                <i class="fa-regular fa-image" aria-hidden="true"></i>
+                                <span>Ảnh gốc</span>
+                            </button>
+                            <button type="button" id="imageViewTranslatedBtn" class="chip-btn active" aria-pressed="true">
+                                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                                <span>Đã dịch</span>
+                            </button>
+                        </div>
+                        <div class="media-action-group">
+                            <button type="button" id="downloadImageBtn" class="chip-btn chip-btn-primary">
+                                <i class="fa-solid fa-download" aria-hidden="true"></i>
+                                <span>Tải PNG</span>
+                            </button>
+                            <button type="button" id="sendImageTextBtn" class="chip-btn">
+                                <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                                <span>Gửi sang Văn bản</span>
+                            </button>
+                            <button type="button" id="removeImageBtn" class="chip-btn chip-btn-danger" aria-label="Xóa ảnh">
+                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                <span>Xóa ảnh</span>
+                            </button>
+                        </div>
                     </div>
+
+                    <div class="image-stage">
+                        <canvas id="imageCanvas" aria-label="Ảnh đã được dịch trực tiếp"></canvas>
+                        <img id="imageOriginalPreview" alt="Ảnh gốc" hidden>
+                    </div>
+
                     <div class="ocr-progress-wrap" id="ocrProgress" hidden>
                         <div class="ocr-progress-bar" id="ocrProgressBar"></div>
                     </div>
                     <p id="ocrStatus" class="status-text" aria-live="polite">❄️ Đang xử lý...</p>
+
+                    <details id="imageTextDetails" class="doc-details">
+                        <summary>Xem / sao chép văn bản đã quét</summary>
+                        <div id="imageTextSummary" class="image-text-summary"></div>
+                    </details>
+                </div>
+            </section>
+
+            <!-- Document Translation Panel -->
+            <section id="docPanel" class="tab-panel" role="tabpanel" aria-labelledby="tabDocument">
+                <div class="upload-area" id="docDropZone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả tài liệu để dịch">
+                    <i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i>
+                    <p class="upload-title">Nhấn để tải tài liệu lên hoặc kéo thả vào đây</p>
+                    <p class="sub-text">Hỗ trợ PDF, ZIP và file văn bản đơn lẻ • Tối đa 25 MB</p>
+                    <input type="file" id="docInput" accept=".pdf,.zip,.txt,.md,.csv,.json,.srt,.vtt,.html,.htm,.xml,.log,.yaml,.yml,.ini,.js,.ts,.py,.css" hidden>
+                </div>
+
+                <div id="docWorkspace" class="doc-workspace" hidden>
+                    <div class="doc-header-bar">
+                        <div id="docFileMeta" class="doc-file-meta"></div>
+                        <button type="button" id="removeDocBtn" class="chip-btn">
+                            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                            <span>Chọn file khác</span>
+                        </button>
+                    </div>
+
+                    <div id="docFileList" class="doc-file-list" hidden></div>
+
+                    <div class="doc-actions">
+                        <button type="button" id="translateDocBtn" class="big-btn doc-translate-btn">
+                            <span>Dịch Tài Liệu</span>
+                            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" id="cancelDocBtn" class="chip-btn chip-btn-danger" hidden>
+                            <i class="fa-solid fa-stop" aria-hidden="true"></i>
+                            <span>Hủy</span>
+                        </button>
+                        <button type="button" id="docDownloadBtn" class="chip-btn chip-btn-primary" hidden>
+                            <i class="fa-solid fa-download" aria-hidden="true"></i>
+                            <span>Tải file đã dịch</span>
+                        </button>
+                        <button type="button" id="docPrintPdfBtn" class="chip-btn" hidden>
+                            <i class="fa-solid fa-print" aria-hidden="true"></i>
+                            <span>In / Lưu PDF</span>
+                        </button>
+                    </div>
+
+                    <div class="doc-progress-wrap" id="docProgress" hidden>
+                        <div class="doc-progress-bar" id="docProgressBar"></div>
+                    </div>
+                    <p id="docStatus" class="status-text" aria-live="polite"></p>
+
+                    <div id="docPreviewBox" class="doc-preview-box" hidden></div>
                 </div>
             </section>
 
