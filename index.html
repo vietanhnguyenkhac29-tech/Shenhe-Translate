@@ -3,67 +3,99 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shenhe- Trang web dịch thông minh có tích hợp AI </title>
-    
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
-    
-    <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
-    
-    <!-- PWA Manifest -->
+    <title>Shenhe Translate - Ứng dụng dịch thuật thông minh</title>
+
+    <meta name="description" content="Ứng dụng dịch thuật đa ngôn ngữ lấy cảm hứng từ Shenhe (Genshin Impact) — hỗ trợ 18 ngôn ngữ, OCR từ ảnh, giọng nói và PWA.">
+    <meta name="theme-color" content="#6EB6C7">
+    <meta property="og:title" content="Shenhe Translate - Ứng dụng dịch thuật thông minh">
+    <meta property="og:description" content="Dịch văn bản, hình ảnh (OCR), trang web đa ngôn ngữ với giao diện Glassmorphism chủ đề Shenhe.">
+    <meta property="og:image" content="assets/shenhe-avatar.jpg">
+    <meta property="og:type" content="website">
+
+    <!-- Icons & PWA Manifest -->
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="manifest.json">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Shenhe Translate">
-    <link rel="apple-touch-icon" href="z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg">
-    <meta name="theme-color" content="#6EB6C7">
-    <meta name="description" content="Trang web dịch thông minh có tích hợp AI - Lấy cảm hứng từ Shenhe Genshin Impact">
+
+    <!-- Fonts & Styles -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+
+    <!-- OCR Library (Tesseract.js - tải lười khi dùng nhưng sẵn sàng trên CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+    <script src="pwa.js" defer></script>
+    <script src="script.js" defer></script>
 </head>
 <body>
-    <div class="bg-overlay"></div>
+    <div class="bg-overlay" aria-hidden="true"></div>
+    <div class="bg-scrim" aria-hidden="true"></div>
     <div class="snowflakes" aria-hidden="true">
-        <div class="snowflake">❅</div><div class="snowflake">❆</div><div class="snowflake">❅</div>
-        <div class="snowflake">❆</div><div class="snowflake">❅</div><div class="snowflake">❆</div>
-        <div class="snowflake">❅</div><div class="snowflake">❆</div><div class="snowflake">❅</div>
+        <div class="snowflake">❅</div>
+        <div class="snowflake">❆</div>
+        <div class="snowflake">❅</div>
+        <div class="snowflake">❆</div>
+        <div class="snowflake">❅</div>
+        <div class="snowflake">❆</div>
+        <div class="snowflake">❅</div>
+        <div class="snowflake">❆</div>
+        <div class="snowflake">❅</div>
+        <div class="snowflake">❆</div>
+        <div class="snowflake">❅</div>
         <div class="snowflake">❆</div>
     </div>
-<!-- container -->
+
+    <!-- Floating Corner Buttons -->
+    <button type="button" id="settingsBtn" class="floating-btn settings-btn" aria-label="Mở cài đặt" aria-controls="settingsPanel" aria-expanded="false" title="Cài đặt">
+        <i class="fa-solid fa-gear" aria-hidden="true"></i>
+    </button>
+
+    <button type="button" id="installAppBtn" class="install-app-btn" aria-label="Cài đặt ứng dụng" title="Cài đặt như ứng dụng" hidden>
+        <i class="fa-solid fa-download" aria-hidden="true"></i>
+        <span>Cài App</span>
+    </button>
+
     <div class="container">
-        <!-- Install App Button -->
-        <button id="installAppBtn" class="settings-btn" style="display: none; right: 4.5rem; width: auto; padding: 0 15px; border-radius: 25px; font-family: 'Inter', sans-serif; font-weight: 600; font-size: 0.9rem; background: var(--glass-bg); color: var(--text-color); border: 1px solid var(--glass-border);">
-            <i class="fa-solid fa-download"></i>&nbsp; Cài App
-        </button>
-        <!-- Settings Button -->
-        <button id="settingsBtn" class="settings-btn">
-            <i class="fa-solid fa-gear"></i>
-        </button>
-        
         <header class="header">
             <div class="logo-wrapper">
-                <img src="z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg" alt="Shenhe Avatar" class="shenhe-avatar">
+                <img src="assets/shenhe-avatar.jpg" alt="Ảnh đại diện Shenhe" class="shenhe-avatar" width="72" height="72">
                 <div class="logo-text">
                     <h1>Shenhe Translate</h1>
-                    <p>Shenhe- Trang web dịch thông minh có tích hợp AI</p>
+                    <p>Dịch thuật đa ngôn ngữ lấy cảm hứng từ Shenhe</p>
                 </div>
             </div>
         </header>
-<!-- Hộp văn bản -->
+
         <main class="glass-box">
-            
-            <nav class="mode-tabs">
-                <button class="tab-btn active" data-tab="text"><i class="fa-solid fa-font"></i> Văn bản</button>
-                <button class="tab-btn" data-tab="image"><i class="fa-regular fa-image"></i> Hình ảnh</button>
-                <button class="tab-btn" data-tab="website"><i class="fa-solid fa-globe"></i> Trang web</button>
+            <!-- Tabs -->
+            <nav class="mode-tabs" role="tablist" aria-label="Chế độ dịch">
+                <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="textPanel" id="tabText" data-tab="text">
+                    <i class="fa-solid fa-font" aria-hidden="true"></i>
+                    <span class="tab-label">Văn bản</span>
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="imagePanel" id="tabImage" data-tab="image">
+                    <i class="fa-regular fa-image" aria-hidden="true"></i>
+                    <span class="tab-label">Hình ảnh</span>
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="websitePanel" id="tabWebsite" data-tab="website">
+                    <i class="fa-solid fa-globe" aria-hidden="true"></i>
+                    <span class="tab-label">Trang web</span>
+                </button>
             </nav>
-<!-- Nút chọn ngôn ngữ  -->
+
+            <!-- Language Controls -->
             <div class="controls">
-            <div class="select-wrapper">
-                    <select id="sourceLang">
-                        <option value="auto">✨ Tự động</option>
+                <div class="select-wrapper">
+                    <select id="sourceLang" aria-label="Chọn ngôn ngữ nguồn">
+                        <option value="auto">✨ Tự động phát hiện</option>
                         <option value="vi">Tiếng Việt</option>
                         <option value="en">Tiếng Anh</option>
-                        <option value="zh-CN">Tiếng Trung</option>
+                        <option value="zh-CN">Tiếng Trung (Giản thể)</option>
                         <option value="ja">Tiếng Nhật</option>
                         <option value="ko">Tiếng Hàn</option>
                         <option value="fr">Tiếng Pháp</option>
@@ -79,20 +111,20 @@
                         <option value="it">Tiếng Ý</option>
                         <option value="nl">Tiếng Hà Lan</option>
                     </select>
-                    <span id="detectedLang" class="detected-lang"></span>
+                    <span id="detectedLang" class="detected-lang" aria-live="polite"></span>
                 </div>
 
                 <div class="controls-center">
-                    <button id="swapBtn" class="icon-btn" title="Đảo ngược ngôn ngữ">
-                        <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                    <button type="button" id="swapBtn" class="icon-btn" aria-label="Đảo ngược ngôn ngữ" title="Đảo ngược ngôn ngữ">
+                        <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
                     </button>
                 </div>
 
                 <div class="select-wrapper">
-                    <select id="targetLang">
+                    <select id="targetLang" aria-label="Chọn ngôn ngữ đích">
                         <option value="vi" selected>Tiếng Việt</option>
                         <option value="en">Tiếng Anh</option>
-                        <option value="zh-CN">Tiếng Trung</option>
+                        <option value="zh-CN">Tiếng Trung (Giản thể)</option>
                         <option value="ja">Tiếng Nhật</option>
                         <option value="ko">Tiếng Hàn</option>
                         <option value="fr">Tiếng Pháp</option>
@@ -110,142 +142,205 @@
                     </select>
                 </div>
             </div>
-<!-- ô cần dịch -->
-            <div id="textPanel" class="tab-panel active">
+
+            <!-- Text Translation Panel -->
+            <section id="textPanel" class="tab-panel active" role="tabpanel" aria-labelledby="tabText">
                 <div class="translation-area">
                     <div class="text-box source-box">
-                        <textarea id="sourceText" placeholder="Nhập văn bản cần dịch..."></textarea>
+                        <textarea id="sourceText" maxlength="5000" aria-label="Văn bản cần dịch" placeholder="Nhập văn bản cần dịch (Ctrl + Enter để dịch nhanh)..."></textarea>
                         <div class="tools-bar">
-                            <span id="charCount">0/5000</span>
+                            <span id="charCount" aria-live="polite">0/5000</span>
                             <div class="actions">
-                                <button id="voiceInputBtn" title="Nhập bằng giọng nói"><i class="fa-solid fa-microphone"></i></button>
-                                <button id="pasteBtn" title="Dán"><i class="fa-regular fa-paste"></i></button>
-                                <button id="clearBtn" title="Xóa"><i class="fa-solid fa-trash"></i></button>
-                                <button id="speakSourceBtn" title="Đọc"><i class="fa-solid fa-volume-high"></i></button>
+                                <button type="button" id="voiceInputBtn" aria-label="Nhập bằng giọng nói" title="Nhập bằng giọng nói">
+                                    <i class="fa-solid fa-microphone" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" id="pasteBtn" aria-label="Dán văn bản" title="Dán">
+                                    <i class="fa-regular fa-paste" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" id="clearBtn" aria-label="Xóa văn bản" title="Xóa">
+                                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" id="speakSourceBtn" aria-label="Đọc văn bản nguồn" title="Đọc nguồn">
+                                    <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
+                                </button>
                             </div>
                         </div>
                     </div>
+
                     <div class="text-box target-box">
-                        <div class="loading-overlay" id="loader"><i class="fa-solid fa-snowflake fa-spin"></i></div>
-                        <textarea id="targetText" placeholder="Bản dịch sẽ hiện ở đây..." readonly></textarea>
+                        <div class="loading-overlay" id="loader" aria-hidden="true">
+                            <i class="fa-solid fa-snowflake fa-spin"></i>
+                            <span>Đang dịch...</span>
+                        </div>
+                        <textarea id="targetText" aria-label="Bản dịch" placeholder="Bản dịch sẽ hiện ở đây..." readonly></textarea>
                         <div class="tools-bar">
+                            <span id="translationSource" class="translation-source" aria-live="polite"></span>
                             <div class="actions right">
-                                <button id="copyBtn" title="Sao chép"><i class="fa-regular fa-copy"></i></button>
-                                <button id="speakTargetBtn" title="Đọc"><i class="fa-solid fa-volume-high"></i></button>
+                                <button type="button" id="stopSpeakBtn" class="stop-speak-btn" aria-label="Dừng đọc" title="Dừng đọc" hidden>
+                                    <i class="fa-solid fa-stop" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" id="copyBtn" aria-label="Sao chép bản dịch" title="Sao chép">
+                                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" id="speakTargetBtn" aria-label="Đọc bản dịch" title="Đọc bản dịch">
+                                    <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
+                                </button>
                             </div>
                         </div>
                     </div>
                 </div>
-                <button id="translateBtn" class="big-btn"><span>Dịch Ngay</span> <i class="fa-solid fa-wand-magic-sparkles"></i></button>
-            </div>
-<!-- khu nhập ảnh -->
-            <div id="imagePanel" class="tab-panel">
-                <div class="upload-area" id="dropZone">
-                    <i class="fa-solid fa-cloud-arrow-up"></i>
-                    <p>Nhấn để tải ảnh lên</p>
-                    <p class="sub-text">Shenhe sẽ tự động quét chữ trong ảnh</p>
-                    <input type="file" id="imageInput" accept="image/*" hidden>
-                </div>
-                <div id="imagePreviewContainer" style="display: none;">
-                    <img id="imagePreview" src="" alt="Preview">
-                    <p id="ocrStatus" class="status-text">❄️ Đang xử lý...</p>
-                </div>
-            </div>
-<!-- dịch từ website -->
-            <div id="websitePanel" class="tab-panel">
-                <div class="url-input-group">
-                    <input type="text" id="websiteUrl" placeholder="Nhập link trang web (VD: genshin.hoyoverse.com)">
-                    <button id="translateWebBtn" class="big-btn"><span>Dịch Trang Web</span> <i class="fa-solid fa-arrow-up-right-from-square"></i></button>
-                </div>
-            </div>
 
-            <!-- Lịch sử dịch -->
-            <div class="history-section">
-                <div class="history-header">
-                    <h3><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử dịch</h3>
-                    <button id="clearHistoryBtn" class="small-btn">Xóa lịch sử</button>
-                </div>
-                <div id="historyList" class="history-list"></div>
-            </div>
+                <button type="button" id="translateBtn" class="big-btn">
+                    <span>Dịch Ngay</span>
+                    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                </button>
+            </section>
 
+            <!-- Image OCR Panel -->
+            <section id="imagePanel" class="tab-panel" role="tabpanel" aria-labelledby="tabImage">
+                <div class="upload-area" id="dropZone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả ảnh để quét chữ">
+                    <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+                    <p class="upload-title">Nhấn để tải ảnh lên hoặc kéo thả vào đây</p>
+                    <p class="sub-text">Hỗ trợ PNG, JPG, WebP (tối đa 10 MB) • Có thể dán ảnh bằng Ctrl+V</p>
+                    <input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" hidden>
+                </div>
+
+                <div id="imagePreviewContainer" class="image-preview-container" hidden>
+                    <div class="image-preview-wrapper">
+                        <img id="imagePreview" src="" alt="Ảnh xem trước để quét OCR">
+                        <button type="button" id="removeImageBtn" class="remove-image-btn" aria-label="Xóa ảnh" title="Xóa ảnh">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="ocr-progress-wrap" id="ocrProgress" hidden>
+                        <div class="ocr-progress-bar" id="ocrProgressBar"></div>
+                    </div>
+                    <p id="ocrStatus" class="status-text" aria-live="polite">❄️ Đang xử lý...</p>
+                </div>
+            </section>
+
+            <!-- Website Translation Panel -->
+            <section id="websitePanel" class="tab-panel" role="tabpanel" aria-labelledby="tabWebsite">
+                <div class="url-panel-content">
+                    <p class="url-hint">Nhập địa chỉ trang web bất kỳ — Shenhe sẽ mở bản dịch bằng Google Translate trong tab mới.</p>
+                    <div class="url-input-group">
+                        <input type="url" id="websiteUrl" aria-label="Đường dẫn trang web" placeholder="VD: https://genshin.hoyoverse.com" autocomplete="url">
+                        <button type="button" id="translateWebBtn" class="big-btn">
+                            <span>Dịch Trang Web</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
         </main>
     </div>
-    <div id="toast" class="toast"></div>
-    
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
     <!-- Settings Panel -->
-    <div id="settingsPanel" class="settings-panel">
+    <aside id="settingsPanel" class="settings-panel" role="dialog" aria-label="Cài đặt">
         <div class="settings-header">
-            <h3><i class="fa-solid fa-gear"></i> Cài đặt</h3>
-            <button id="closeSettingsBtn" class="close-settings"><i class="fa-solid fa-xmark"></i></button>
+            <h3><i class="fa-solid fa-gear" aria-hidden="true"></i> Cài đặt</h3>
+            <button type="button" id="closeSettingsBtn" class="close-settings" aria-label="Đóng cài đặt" title="Đóng">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
         </div>
         <div class="settings-content">
             <div class="setting-item">
-                <label>
-                    <span><i class="fa-solid fa-moon"></i> Chế độ tối</span>
+                <label for="darkModeToggle">
+                    <span><i class="fa-solid fa-moon" aria-hidden="true"></i> Chế độ tối</span>
                     <input type="checkbox" id="darkModeToggle">
-                    <span class="toggle-slider"></span>
+                    <span class="toggle-slider" aria-hidden="true"></span>
                 </label>
             </div>
             <div class="setting-item">
-                <label>
-                    <span><i class="fa-solid fa-bolt"></i> Dịch tự động khi gõ</span>
+                <label for="autoTranslateToggleSetting">
+                    <span><i class="fa-solid fa-bolt" aria-hidden="true"></i> Dịch tự động khi gõ</span>
                     <input type="checkbox" id="autoTranslateToggleSetting">
-                    <span class="toggle-slider"></span>
+                    <span class="toggle-slider" aria-hidden="true"></span>
                 </label>
             </div>
             <div class="setting-item">
-                <label>
-                    <span><i class="fa-solid fa-volume-high"></i> Giọng nói</span>
+                <label for="speechToggle">
+                    <span><i class="fa-solid fa-volume-high" aria-hidden="true"></i> Giọng nói (Đọc &amp; Mic)</span>
                     <input type="checkbox" id="speechToggle" checked>
-                    <span class="toggle-slider"></span>
+                    <span class="toggle-slider" aria-hidden="true"></span>
                 </label>
             </div>
             <div class="setting-item">
-                <label>
-                    <span><i class="fa-solid fa-snowflake"></i> Hiệu ứng tuyết</span>
+                <label for="speechRateSelect">
+                    <span><i class="fa-solid fa-gauge-high" aria-hidden="true"></i> Tốc độ đọc</span>
+                    <select id="speechRateSelect" class="setting-select">
+                        <option value="0.75">0.75×</option>
+                        <option value="1" selected>1.0×</option>
+                        <option value="1.25">1.25×</option>
+                        <option value="1.5">1.5×</option>
+                    </select>
+                </label>
+            </div>
+            <div class="setting-item">
+                <label for="snowEffectToggle">
+                    <span><i class="fa-solid fa-snowflake" aria-hidden="true"></i> Hiệu ứng tuyết</span>
                     <input type="checkbox" id="snowEffectToggle" checked>
-                    <span class="toggle-slider"></span>
+                    <span class="toggle-slider" aria-hidden="true"></span>
                 </label>
             </div>
             <div class="setting-item">
-                <label>
-                    <span><i class="fa-solid fa-robot"></i> Chế độ AI (DeepL)</span>
-                    <input type="checkbox" id="aiModeToggle">
-                    <span class="toggle-slider"></span>
+                <label for="reducedFxToggle">
+                    <span><i class="fa-solid fa-feather" aria-hidden="true"></i> Giảm hiệu ứng mờ</span>
+                    <input type="checkbox" id="reducedFxToggle">
+                    <span class="toggle-slider" aria-hidden="true"></span>
+                </label>
+            </div>
+            <div class="setting-item">
+                <label for="autoFallbackToggle">
+                    <span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Dự phòng MyMemory</span>
+                    <input type="checkbox" id="autoFallbackToggle" checked>
+                    <span class="toggle-slider" aria-hidden="true"></span>
                 </label>
             </div>
             <div class="setting-item stats-item">
-                <span><i class="fa-solid fa-chart-line"></i> Thống kê</span>
+                <span><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Thống kê</span>
                 <div class="stats-info" id="statsInfo">
                     <span>Lượt dịch: <b id="translationCount">0</b></span>
+                    <span>Đã lưu: <b id="historyCount">0</b></span>
                 </div>
             </div>
         </div>
-    </div>
+    </aside>
 
-    <!-- History Button (Bottom Right) -->
-    <button id="historyToggleBtn" class="history-toggle-btn" title="Lịch sử dịch">
-        <i class="fa-solid fa-clock-rotate-left"></i>
+    <!-- Floating History Button -->
+    <button type="button" id="historyToggleBtn" class="floating-btn history-toggle-btn" aria-label="Mở lịch sử dịch" aria-controls="historyPanel" aria-expanded="false" title="Lịch sử dịch">
+        <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
     </button>
 
     <!-- History Panel -->
-    <div id="historyPanel" class="history-panel">
+    <aside id="historyPanel" class="history-panel" role="dialog" aria-label="Lịch sử dịch">
         <div class="history-panel-header">
-            <h3><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử dịch</h3>
+            <h3><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Lịch sử dịch</h3>
             <div class="history-header-actions">
-                <button id="pinHistoryBtn" class="pin-btn" title="Ghim lịch sử">
-                    <i class="fa-solid fa-thumbtack"></i>
+                <button type="button" id="favoriteFilterBtn" class="history-action-btn" aria-label="Chỉ hiện mục yêu thích" aria-pressed="false" title="Lọc yêu thích">
+                    <i class="fa-regular fa-star" aria-hidden="true"></i>
                 </button>
-                <button id="clearHistoryPanelBtn" class="clear-history-btn" title="Xóa lịch sử">
-                    <i class="fa-solid fa-trash"></i>
+                <button type="button" id="exportHistoryBtn" class="history-action-btn" aria-label="Xuất lịch sử ra file" title="Xuất TXT">
+                    <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
                 </button>
-                <button id="closeHistoryBtn" class="close-history"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" id="pinHistoryBtn" class="history-action-btn pin-btn" aria-label="Ghim lịch sử" aria-pressed="false" title="Ghim lịch sử">
+                    <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
+                </button>
+                <button type="button" id="clearHistoryPanelBtn" class="history-action-btn clear-history-btn" aria-label="Xóa toàn bộ lịch sử" title="Xóa lịch sử">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+                <button type="button" id="closeHistoryBtn" class="history-action-btn close-history" aria-label="Đóng lịch sử" title="Đóng">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
             </div>
         </div>
+        <div class="history-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="historySearchInput" aria-label="Tìm trong lịch sử dịch" placeholder="Tìm kiếm trong lịch sử...">
+        </div>
         <div id="historyPanelList" class="history-panel-list"></div>
-    </div>
-    
-    <script src="pwa.js"></script>
-    <script src="script.js"></script>
+    </aside>
 </body>
 </html>

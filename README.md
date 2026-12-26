@@ -1,310 +1,123 @@
-# ❄️ Shenhe Translate - Dịch Thuật Thông Minh Có Tích Hợp AI
+# ❄️ Shenhe Translate
 
 <div align="center">
 
-![Shenhe Translate Banner](./z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg)
+![Shenhe Translate](./assets/shenhe-avatar.jpg)
 
-[![Website](https://img.shields.io/badge/🌐_Truy_cập_Website-Shenhe_Translate-6EB6C7?style=for-the-badge&logo=google-translate)](https://vietanhnguyenkhac29-tech.github.io/Shenhe-Translate/)
-[![License](https://img.shields.io/badge/License-MIT-orange?style=for-the-badge)](LICENSE)
-[![Status](https://img.shields.io/badge/Trạng_Thái-Đang_Phát_Triển-success?style=for-the-badge)](#)
-[![Language](https://img.shields.io/badge/Ngôn_ngữ-HTML5_CSS3_JS-blue?style=for-the-badge)](https://developer.mozilla.org/en-US/docs/Web/HTML)
-[![PWA](https://img.shields.io/badge/PWA-Ready-green?style=for-the-badge)](#)
-[![Offline](https://img.shields.io/badge/Offline-Support-blue?style=for-the-badge)](#)
+[![Live Demo](https://img.shields.io/badge/Demo-Shenhe_Translate-6EB6C7?style=for-the-badge&logo=google-translate&logoColor=white)](https://vietanhnguyenkhac29-tech.github.io/Shenhe-Translate/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-orange?style=for-the-badge)](./LICENSE)
+[![PWA Ready](https://img.shields.io/badge/PWA-Ready-2E7D32?style=for-the-badge)](./manifest.json)
+[![Stack](https://img.shields.io/badge/Stack-HTML5_•_CSS3_•_Vanilla_JS-1E2D3D?style=for-the-badge)](#công-nghệ-sử-dụng)
 
-*<p align="center">✨ "Phong ba bất động, vân tường tự nhiên" - Trang web dịch thông minh lấy cảm hứng từ Thiên Nhai Lệnh Chủ ❄️</p>*
+*Ứng dụng web dịch thuật đa ngôn ngữ lấy cảm hứng từ nhân vật **Shenhe** (Genshin Impact), xây dựng bằng HTML/CSS/JavaScript thuần với giao diện Glassmorphism nhẹ và hỗ trợ PWA.*
 
 </div>
 
 ---
 
-## 🎯 Tổng Quan
+## ✨ Tính năng chính
 
-> **Shenhe Translate** là một ứng dụng dịch thuật thông minh được thiết kế theo chủ đề băng giá từ nhân vật **Shenhe** trong game Genshin Impact. Với giao diện đẹp mắt, hiệu ứng tuyết rơi mượt mà và các tính năng AI hiện đại, Shenhe Translate mang đến trải nghiệm dịch thuật tuyệt vời cho người dùng.
-
----
-
-## 🚀 Tính Năng Nổi Bật
-
-### ✨ 1. Dịch Văn Bản Đa Ngôn Ngữ
-Hỗ trợ **18 ngôn ngữ** phổ biến trên thế giới:
-
-| STT | Ngôn Ngữ | Mã |
-|-----|----------|-----|
-| 1 | 🇻🇳 Tiếng Việt | `vi` |
-| 2 | 🇺🇸 Tiếng Anh | `en` |
-| 3 | 🇨🇳 Tiếng Trung | `zh-CN` |
-| 4 | 🇯🇵 Tiếng Nhật | `ja` |
-| 5 | 🇰🇷 Tiếng Hàn | `ko` |
-| 6 | 🇫🇷 Tiếng Pháp | `fr` |
-| 7 | 🇩🇪 Tiếng Đức | `de` |
-| 8 | 🇪🇸 Tiếng Tây Ban Nha | `es` |
-| 9 | 🇷🇺 Tiếng Nga | `ru` |
-| 10 | 🇹🇭 Tiếng Thái | `th` |
-| 11 | 🇸🇦 Tiếng Ả Rập | `ar` |
-| 12 | 🇮🇳 Tiếng Hindi | `hi` |
-| 13 | 🇮🇩 Tiếng Indonesia | `id` |
-| 14 | 🇲🇾 Tiếng Malaysia | `ms` |
-| 15 | 🇵🇹 Tiếng Bồ Đào Nha | `pt` |
-| 16 | 🇮🇹 Tiếng Ý | `it` |
-| 17 | 🇳🇱 Tiếng Hà Lan | `nl` |
-| 18 | 🔄 Tự Động Phát Hiện | `auto` |
-
-### 🖼️ 2. Dịch Từ Hình Ảnh (AI OCR)
-- 📤 Tải lên hoặc **kéo thả hình ảnh**
-- 🔍 Tự động **nhận diện ký tự quang học (OCR)** bằng Tesseract.js
-- 🌐 Dịch ngay lập tức sau khi quét xong
-
-### 🌐 3. Dịch Toàn Bộ Trang Web
-- 🔗 Nhập URL của bất kỳ trang web nào
-- 🌟 Tự động mở Google Translate với nội dung trang web
-
-### 🎤 4. Nhập Liệu Bằng Giọng Nói
-- 🎙️ Sử dụng **Speech-to-Text** (Web Speech API)
-- 🎯 Nhận dạng giọng nói chính xác
-- 🌐 Hỗ trợ nhiều ngôn ngữ
-
-### 🔊 5. Đọc Văn Bản Bằng Giọng Nói
-- 🗣️ **Text-to-Speech** (Web Speech Synthesis)
-- 📢 Phát âm thanh bản dịch
-- 🎚️ Tùy chỉnh giọng đọc theo ngôn ngữ
-
-### 📜 6. Lịch Sử Dịch Thuật
-- 💾 Lưu trữ tự động vào **localStorage**
-- 📋 Sao chép nhanh từ lịch sử
-- 📌 Ghim lịch sử để tiện truy cập
-- 🗑️ Xóa lịch sử khi cần
-
-### 📊 7. Thống Kê Lượt Dịch
-- 📈 Theo dõi tổng số lần dịch thành công
-- 💾 Lưu trữ vĩnh viễn trong localStorage
-
-### ⚙️ 8. Cài Đặt Tùy Chỉnh
-| Tính Năng | Mô Tả |
-|------------|-------|
-| 🌙 Chế độ tối | Giao diện tối dịu mắt |
-| ⚡ Dịch tự động | Dịch ngay khi đang gõ |
-| 🔊 Giọng nói | Bật/tắt tính năng voice |
-| ❄️ Hiệu ứng tuyết | Bật/tắt hiệu ứng tuyết rơi |
-| 🤖 Chế độ AI | Chuẩn bị cho AI thực sự |
-
-### 📱 9. PWA - Cài Đặt Như Ứng Dụng
-- ⬇️ Có thể cài đặt trên điện thoại và desktop
-- 📴 Hỗ trợ chế độ offline
-- ⚡ Khởi động nhanh từ màn hình chính
-
-### 🎨 10. Giao Diện Tuyệt Đẹp
-- ❄️ Hiệu ứng **tuyết rơi** mượt mà (có thể tắt)
-- 💎 Thiết kế **Glassmorphism** hiện đại
-- 🖼️ Hình đại diện **Shenhe** xinh đẹp
-- 📱 Giao diện **Responsive** cho mọi thiết bị
+- **Dịch văn bản 18 ngôn ngữ:** Tự động phát hiện ngôn ngữ nguồn cùng 17 ngôn ngữ phổ biến (Việt, Anh, Trung giản thể, Nhật, Hàn, Pháp, Đức, Tây Ban Nha, Nga, Thái, Ả Rập, Hindi, Indonesia, Malaysia, Bồ Đào Nha, Ý, Hà Lan).
+- **Dự phòng nguồn dịch tự động:** Mặc định gọi endpoint Google Translate (`client=gtx`). Khi gặp lỗi mạng/giới hạn (`HTTP 429`), ứng dụng tự động chuyển sang **MyMemory API** (có thể bật/tắt trong Cài đặt) và hiển thị rõ nguồn dịch + thời gian phản hồi.
+- **Quét chữ từ hình ảnh (OCR):** Hỗ trợ chọn tệp, kéo thả hoặc **dán ảnh trực tiếp bằng `Ctrl + V`** (tối đa 10 MB), sử dụng **Tesseract.js** kèm thanh tiến trình phần trăm và nút xóa ảnh. Đã hỗ trợ ánh xạ đầy đủ 17 mã ngôn ngữ OCR.
+- **Dịch trang web:** Kiểm tra tính hợp lệ của URL (`http://`/`https://`) và mở bản dịch trên Google Translate ở tab mới.
+- **Giọng nói (Speech-to-Text & Text-to-Speech):** Nhập bằng micro (trình duyệt hỗ trợ Web Speech API), đọc văn bản nguồn/đích kèm **tùy chỉnh tốc độ đọc (`0.75×` – `1.5×`)** và **nút dừng đọc**.
+- **Quản lý lịch sử dịch:** Lưu cục bộ tối đa 50 mục trong `localStorage`, hỗ trợ **tìm kiếm**, **đánh dấu yêu thích (⭐)**, **lọc mục yêu thích**, **ghim bảng lịch sử**, **sao chép/xóa từng dòng**, và **xuất file `.txt`**.
+- **Giao diện & Trải nghiệm (UI/UX):**
+  - Chế độ **Sáng / Tối** (lần đầu tự nhận theo cài đặt hệ thống).
+  - Hiệu ứng **tuyết rơi mượt bằng GPU transform** (có công tắc bật/tắt và tự ẩn khi bật `prefers-reduced-motion`).
+  - Tùy chọn **Giảm hiệu ứng mờ** giúp mượt hơn trên máy yếu.
+  - Responsive tốt trên Desktop, màn hình laptop thấp, Tablet và điện thoại (`360px`+).
+- **PWA (Progressive Web App):** Cài đặt được như ứng dụng trên Desktop/Mobile, dùng đường dẫn tương đối tương thích GitHub Pages. *(Lưu ý: Service Worker cache giao diện tĩnh để mở nhanh khi mất mạng; việc dịch văn bản, OCR lần đầu và dịch web vẫn cần kết nối Internet).*
 
 ---
 
-## 🛠️ Công Nghệ Sử Dụng
+## 🛠️ Công nghệ sử dụng
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    CÔNG NGHỆ STACK                         │
-├─────────────────────────────────────────────────────────────┤
-│  🌐 Frontend:           HTML5 • CSS3 • JavaScript (ES6+)  │
-│  🎨 CSS Framework:      Glassmorphism • Custom CSS        │
-│  🤖 AI/OCR:             Tesseract.js • Google Translate   │
-│  🎙️ Speech API:        Web Speech API (Recognition +     │
-│                         SpeechSynthesis)                  │
-│  💾 Storage:            LocalStorage                      │
-│  📱 Responsive:         CSS Media Queries                 │
-│  🔧 PWA:                Service Worker • Web App Manifest │
-└─────────────────────────────────────────────────────────────┘
-```
+| Thành phần | Công nghệ |
+| --- | --- |
+| Giao diện | HTML5, CSS3 (Grid, Flexbox, CSS Variables, Glassmorphism) |
+| Logic | JavaScript (ES6+, Fetch API, `AbortController`) |
+| Nguồn dịch | Google Translate endpoint (`client=gtx`) + fallback MyMemory API |
+| OCR | [Tesseract.js v5](https://github.com/naptha/tesseract.js) |
+| Giọng nói | Web Speech API (`SpeechRecognition` & `SpeechSynthesis`) |
+| Lưu trữ | `localStorage` |
+| PWA | Web App Manifest + Service Worker (`Network-First` cho code, `Stale-While-Revalidate` cho tài nguyên tĩnh) |
+| Biểu tượng & Font | Font Awesome 6.4, Google Fonts (`Cinzel`, `Inter`) |
 
 ---
 
-## 📸 Giao Diện
+## 📂 Cấu trúc dự án
 
-### Chế Độ Sáng ☀️
-```
-┌─────────────────────────────────────────────────────────────┐
-│  ⚙️                                                      │
-│         ❄️ Shenhe Translate ❄️                           │
-│    "Trang web dịch thông minh có tích hợp AI"            │
-├─────────────────────────────────────────────────────────────┤
-│  [ Văn bản ] [ Hình ảnh ] [ Trang web ]                   │
-├─────────────────────────────────────────────────────────────┤
-│  [Auto Detect  ⇄  Tiếng Việt ▼]                          │
-├──────────────────────────┬──────────────────────────────────┤
-│                          │                                  │
-│   📝 Nhập văn bản...    │   📄 Kết quả dịch...            │
-│                          │                                  │
-│   🎤 📋 🗑️ 🔊          │   📋 🔊                          │
-├──────────────────────────┴──────────────────────────────────┤
-│         [ ⚡ DỊCH NGAY ⚡ ]                                │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Hiệu Ứng Tuyết Rơi ❄️
-```css
-❅ ❆ ❅ ❆ ❅ ❆ ❅ ❆ ❅ ❆
-❆ ❅ ❆ ❅ ❆ ❅ ❆ ❅ ❆ ❅
-❅ ❆ ❅ ❆ ❅ ❆ ❅ ❆ ❅ ❆  ← Tuyết rơi nhẹ nhàng
-```
-
----
-
-## 📥 Cách Sử Dụng
-
-### 1. Dịch Văn Bản
 ```text
-1. Chọn ngôn ngữ nguồn (hoặc để "Tự động")
-2. Chọn ngôn ngữ đích
-3. Nhập văn bản cần dịch vào ô bên trái
-4. Nhấn nút "Dịch Ngay" hoặc nhấn Ctrl+Enter
-5. Xem kết quả bên phải ✓
-```
-
-### 2. Dịch Từ Hình Ảnh
-```text
-1. Chuyển sang tab "Hình ảnh"
-2. Nhấn vào vùng tải lên hoặc kéo thả ảnh
-3. Đợi AI quét chữ trong ảnh
-4. Văn bản sẽ tự động được dịch ✓
-```
-
-### 3. Dịch Trang Web
-```text
-1. Chuyển sang tab "Trang web"
-2. Nhập URL trang web cần dịch
-3. Nhấn "Dịch Trang Web"
-4. Google Translate sẽ mở trang đã dịch ✓
+Shenhe-Translate/
+├── assets/
+│   ├── shenhe-avatar.jpg     # Ảnh nền & avatar Shenhe
+│   ├── icon-192.png          # PWA icon vuông 192×192
+│   ├── icon-512.png          # PWA icon vuông 512×512 (any / maskable)
+│   ├── apple-touch-icon.png  # Icon iOS 180×180
+│   └── favicon-32.png        # Favicon 32×32
+├── index.html                # Giao diện chính & Accessibility (ARIA)
+├── style.css                 # Theme Sáng/Tối, tuyết rơi GPU & Responsive
+├── script.js                 # Logic dịch, Fallback API, OCR, Voice & Lịch sử
+├── pwa.js                    # Xử lý cài đặt PWA & đăng ký Service Worker
+├── sw.js                     # Service Worker (cache chiến lược lai)
+├── manifest.json             # Cấu hình PWA (đường dẫn tương đối)
+├── README.md                 # Tài liệu dự án
+├── LICENSE                   # Giấy phép MIT
+└── TODO.md                   # Lộ trình & các hạng mục đã hoàn thiện
 ```
 
 ---
 
-## 🎮 Phím Tắt
+## 🚀 Cách chạy cục bộ
 
-| Phím Tắt | Chức Năng |
-|----------|-----------|
-| `Ctrl + Enter` | Dịch ngay lập tức |
-| `Ctrl + V` | Dán văn bản vào ô nhập |
+Vì dự án sử dụng Service Worker và Fetch API, bạn nên chạy qua máy chủ HTTP cục bộ (thay vì mở trực tiếp `file://`):
 
----
-
-## 📂 Cấu Trúc Dự Án
-
-```
-Shenhe-Translate-main/
-│
-├── 📄 index.html          # File HTML chính
-├── 🎨 style.css           # Styles CSS (Glassmorphism, Responsive)
-├── ⚙️ script.js           # JavaScript xử lý logic
-├── 📱 manifest.json       # PWA Manifest
-├── 🔧 sw.js               # Service Worker (Offline support)
-├── 🖼️ z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg  # Ảnh Shenhe
-├── 📋 README.md           # File hướng dẫn này
-└── 📝 TODO.md             # Danh sách công việc
-```
-
----
-
-## 🔧 Cài Đặt & Chạy
-
-### Cách 1: Chạy Trực Tiếp
 ```bash
-# Clone repository
-git clone https://github.com/your-repo/Shenhe-Translate.git
+# 1. Clone repository
+git clone https://github.com/vietanhnguyenkhac29-tech/Shenhe-Translate.git
+cd Shenhe-Translate
 
-# Mở thư mục
-cd Shenhe-Translate-main
-
-# Mở file index.html bằng trình duyệt
-# (Double-click vào file index.html)
-```
-
-### Cách 2: Sử Dụng VS Code
-```bash
-# Mở VS Code
-code .
-
-# Cài đặt extension "Live Server"
-# Right-click vào index.html > "Open with Live Server"
-```
-
-### Cách 3: Sử Dụng Python (Terminal)
-```bash
-# Di chuyển vào thư mục
-cd Shenhe-Translate-main
-
-# Chạy server
+# 2. Chạy server bằng Python 3
 python -m http.server 8000
 
-# Truy cập: http://localhost:8000
+# 3. Mở trình duyệt tại
+# http://localhost:8000
 ```
 
----
-
-## 🤝 Đóng Góp
-
-Đóng góp luôn được hoan nghênh! Vui lòng:
-
-1. 🍴 Fork dự án
-2. 🌟 Tạo branch mới (`git checkout -b feature/AmazingFeature`)
-3. 💬 Commit thay đổi (`git commit -m 'Add some AmazingFeature'`)
-4. 📤 Push lên branch (`git push origin feature/AmazingFeature`)
-5. 🔃 Tạo Pull Request
+Hoặc dùng extension **Live Server** trên VS Code: chuột phải vào `index.html` → **Open with Live Server**.
 
 ---
 
-## 📜 License
+## ⌨️ Phím tắt
 
-Dự án này được phân phối dưới giấy phép **MIT License**.
-
----
-
-## 🙏 Cảm Ơn
-
-- 🎮 **HoYoverse** - Đã tạo ra nhân vật Shenhe tuyệt đẹp
-- 📚 **Google Translate** - Cung cấp API dịch thuật miễn phí
-- 🔍 **Tesseract.js** - Thư viện OCR mã nguồn mở
-- 💻 **Cộng đồng mã nguồn mở** - Những đóng góp vô giá
+| Phím tắt | Chức năng |
+| --- | --- |
+| `Ctrl + Enter` (`Cmd + Enter`) | Dịch nhanh văn bản |
+| `Ctrl + V` (trong tab Hình ảnh) | Dán ảnh trực tiếp để quét OCR |
+| `Escape` | Đóng bảng Cài đặt / Lịch sử (nếu chưa ghim) |
 
 ---
 
-<div align="center">
+## ⚠️ Giới hạn & Lưu ý
 
-## 🌟 Đánh Giá Dự Án
-
-*Nếu bạn thích dự án này, đừng quên cho ⭐️ star nhé!*
-
-```
-⭐⭐⭐⭐⭐ (5/5)
-"Trang web dịch thuật đẹp nhất mà tôi từng thấy! ❄️"
-```
+- **API dịch không chính thức:** `translate.googleapis.com/translate_a/single?client=gtx` có thể gặp giới hạn tần suất (`HTTP 429`) hoặc chặn CORS tùy thời điểm/mạng. Khi đó ứng dụng tự chuyển sang **MyMemory API** (giới hạn hạn mức miễn phí theo IP/ngày và không hỗ trợ tốt tự nhận diện ngôn ngữ như Google, nên ứng dụng sẽ ước đoán nhanh theo bảng chữ cái).
+- **Nhận dạng giọng nói (Mic):** Phụ thuộc vào trình duyệt (hoạt động ổn định nhất trên Chrome / Edge qua HTTPS hoặc `localhost`).
+- **Bản quyền nhân vật:** Nhân vật Shenhe thuộc quyền sở hữu của HoYoverse (miHoYo).
 
 ---
 
-### 📞 Liên Hệ
+## 🗺️ Hướng phát triển tiếp theo
 
-| Kênh | Link |
-|------|------|
-| 📧 Email | vanhleg.dev@example.com |
-| 💼 GitHub | [GitHub Profile](#) |
-| 📱 Facebook | [Facebook](#) |
+- [ ] Hỗ trợ hiển thị phiên âm (Pinyin / Romaji) cho tiếng Trung và tiếng Nhật.
+- [ ] Tích hợp tùy chọn API key riêng của người dùng (DeepL / Gemini) lưu cục bộ nếu muốn dịch chất lượng cao.
+- [ ] Bổ sung thêm tùy chọn ngôn ngữ giao diện (Việt / Anh).
 
 ---
 
-*<p align="center">❄️ "Tuyết mịt mang theo phong ba, kiếm rong chốn băng sơn" - Shenhe Translate ❄️</p>*
+## 🤝 Đóng góp & Giấy phép
 
-**Made with ❤️ and ❄️ by Vanhleg**
+Mọi góp ý, báo lỗi (Issue) hoặc Pull Request đều được hoan nghênh tại [Shenhe-Translate](https://github.com/vietanhnguyenkhac29-tech/Shenhe-Translate).
 
-</div>
-
----
-
-<!-- Biểu tượng và badges -->
-<div align="center">
-
-![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
-![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![Tesseract](https://img.shields.io/badge/Tesseract--black?style=for-the-badge)
-
-</div>
+Dự án được phát hành theo giấy phép [MIT License](./LICENSE).

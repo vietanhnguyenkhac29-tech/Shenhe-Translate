@@ -1,30 +1,35 @@
 {
   "name": "Shenhe Translate",
   "short_name": "Shenhe",
-  "description": "Trang web dịch thông minh có tích hợp AI",
-  "start_url": "/index.html",
+  "description": "Ứng dụng dịch thuật đa ngôn ngữ lấy cảm hứng từ Shenhe (Genshin Impact) với OCR, giọng nói và giao diện Glassmorphism.",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#a1c4fd",
   "theme_color": "#6EB6C7",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "icons": [
     {
-      "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
+      "src": "assets/icon-192.png",
       "sizes": "192x192",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "z7380825672263_ad24dc14adf844e76cd8bce7250e08a2.jpg",
+      "src": "assets/icon-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "categories": ["utilities", "productivity"],
   "lang": "vi",
   "dir": "ltr",
-  "scope": "/",
   "prefer_related_applications": false
 }
-
