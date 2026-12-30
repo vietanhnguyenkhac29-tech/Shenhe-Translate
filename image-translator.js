@@ -105,6 +105,15 @@
         const enabled = currentRegions.filter((r) => r.enabled);
         if (dom?.downloadImageBtn) dom.downloadImageBtn.disabled = !hasImage;
         if (dom?.sendImageTextBtn) dom.sendImageTextBtn.disabled = enabled.length === 0;
+        if (dom?.retranslateImageBtn) dom.retranslateImageBtn.disabled = !hasImage || !lastOcrData;
+    }
+
+    function updateSummaryTitle() {
+        if (!dom?.imageTextSummaryTitle) return;
+        const count = currentRegions.length;
+        dom.imageTextSummaryTitle.textContent = count > 0
+            ? `Xem / sửa & sao chép văn bản đã quét (${count} cụm)`
+            : 'Xem / sửa & sao chép văn bản đã quét';
     }
 
     function setViewMode(mode) {
@@ -146,6 +155,7 @@
 
         if (!dom) return;
         if (dom.imageInput) dom.imageInput.value = '';
+        if (dom.dropZone) dom.dropZone.hidden = false;
         if (dom.originalPreview) {
             dom.originalPreview.src = '';
             dom.originalPreview.hidden = true;
@@ -161,6 +171,7 @@
         if (dom.imageTextDetails) dom.imageTextDetails.open = false;
         if (dom.imageWorkspace) dom.imageWorkspace.hidden = true;
 
+        updateSummaryTitle();
         setProgress(0, '', false);
         setViewMode('translated');
         syncActionButtons();
@@ -705,33 +716,57 @@
     function renderTextSummary() {
         if (!dom?.imageTextSummary) return;
         dom.imageTextSummary.innerHTML = '';
+        updateSummaryTitle();
 
         if (currentRegions.length === 0) {
             const empty = document.createElement('p');
             empty.className = 'history-empty';
-            empty.textContent = 'Không tìm thấy cụm chữ rõ ràng. Thử chọn đúng Ngôn ngữ nguồn rồi tải lại, hoặc đổi Lọc sang Vừa / Tất cả.';
+            empty.textContent = 'Không tìm thấy cụm chữ rõ ràng. Thử đổi ô OCR sang đúng ngôn ngữ (nó sẽ tự quét lại), hoặc đổi Lọc sang Vừa / Tất cả.';
             dom.imageTextSummary.appendChild(empty);
             return;
         }
 
         currentRegions.forEach((r, idx) => {
-            const row = document.createElement('label');
-            row.className = `image-text-pair${r.enabled ? '' : ' is-excluded'}`;
+            const row = document.createElement('div');
+            row.className = `image-text-pair image-text-editable${r.enabled ? '' : ' is-excluded'}`;
             row.innerHTML = `
-                <input type="checkbox" ${r.enabled ? 'checked' : ''} aria-label="Hiển thị cụm chữ ${idx + 1} trên ảnh">
-                <span>
-                    <span class="pair-src">${escapeHtml(r.src)}</span>
-                    <span class="pair-arrow" aria-hidden="true"> → </span>
-                    <span class="pair-dst">${escapeHtml(r.translated)}</span>
-                    <small style="opacity:0.65;margin-left:6px">(${Math.round(r.confidence)}%)</small>
-                </span>
+                <input type="checkbox" class="image-region-toggle" ${r.enabled ? 'checked' : ''} aria-label="Hiển thị cụm chữ ${idx + 1} trên ảnh">
+                <div class="image-region-body">
+                    <div class="image-region-src">
+                        <span class="pair-src">${escapeHtml(r.src)}</span>
+                        <small class="image-region-conf">${Math.round(r.confidence)}%</small>
+                    </div>
+                    <div class="image-region-edit-row">
+                        <input type="text" class="image-region-input" value="${escapeHtml(r.translated)}" aria-label="Sửa bản dịch cụm chữ ${idx + 1}" placeholder="Bản dịch hiển thị trên ảnh...">
+                        <button type="button" class="history-mini-btn copy" aria-label="Sao chép bản dịch cụm ${idx + 1}" title="Sao chép">
+                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
             `;
-            row.querySelector('input').addEventListener('change', (e) => {
+
+            row.querySelector('.image-region-toggle').addEventListener('change', (e) => {
                 r.enabled = e.target.checked;
                 row.classList.toggle('is-excluded', !r.enabled);
                 redrawCurrentCanvas();
                 syncActionButtons();
             });
+
+            row.querySelector('.image-region-input').addEventListener('input', (e) => {
+                r.translated = e.target.value;
+                redrawCurrentCanvas();
+            });
+
+            row.querySelector('.copy').addEventListener('click', async () => {
+                if (!r.translated) return;
+                try {
+                    await navigator.clipboard.writeText(r.translated);
+                    notify('📋 Đã sao chép bản dịch cụm chữ!', 'success');
+                } catch {
+                    notify('❌ Không thể sao chép', 'error');
+                }
+            });
+
             dom.imageTextSummary.appendChild(row);
         });
     }
@@ -741,8 +776,17 @@
         const app = getApp();
         if (!app?.translateSmart) return;
 
+        const TESS_TO_SL = {
+            eng: 'en', vie: 'vi', chi_sim: 'zh-CN', jpn: 'ja', kor: 'ko',
+            fra: 'fr', deu: 'de', spa: 'es', rus: 'ru', tha: 'th',
+            ara: 'ar', hin: 'hi', ind: 'id', msa: 'ms', por: 'pt',
+            ita: 'it', nld: 'nl'
+        };
         const filterKey = getFilterKey();
-        const sl = app.getSourceLang?.() || 'auto';
+        const chosenOcr = dom?.ocrLangSelect?.value || 'auto';
+        const sl = chosenOcr !== 'auto'
+            ? (TESS_TO_SL[chosenOcr] || 'auto')
+            : (app.getSourceLang?.() || 'auto');
         const tl = app.getTargetLang?.() || 'vi';
 
         abortActiveJob();
@@ -809,6 +853,61 @@
         }
     }
 
+    async function runOcrOnCurrentImage() {
+        if (!currentImg) return;
+        const app = getApp();
+        if (!app?.translateSmart) {
+            notify('❌ Hệ thống dịch chưa sẵn sàng!', 'error');
+            return;
+        }
+        if (typeof Tesseract === 'undefined') {
+            setProgress(0, '❌ Thư viện OCR chưa tải xong.', false);
+            notify('❌ Thư viện OCR chưa tải xong!', 'error');
+            return;
+        }
+
+        abortActiveJob();
+        const myJobId = activeJobId;
+        activeController = new AbortController();
+        const { signal } = activeController;
+
+        lastOcrData = null;
+        currentRegions = [];
+        translationCache.clear();
+        redrawCurrentCanvas();
+        syncActionButtons();
+
+        const ocrLang = resolveOcrLang(app);
+        const { canvas: prepCanvas, scale } = buildPreprocessedCanvas(currentImg);
+        lastOcrScale = scale;
+
+        setProgress(0, `❄️ Đang quét chữ (${ocrLang === 'eng+vie' ? 'Tự động Anh + Việt' : ocrLang})...`, true);
+
+        try {
+            const result = await runTesseract(prepCanvas, ocrLang, (msg) => {
+                if (myJobId !== activeJobId || signal.aborted) return;
+                if (typeof msg?.progress === 'number') {
+                    const pct = Math.round(msg.progress * 100);
+                    setProgress(
+                        pct,
+                        msg.status === 'recognizing text'
+                            ? `❄️ Đang nhận diện chữ: ${pct}%`
+                            : `❄️ Đang tải gói OCR: ${pct}%`,
+                        true
+                    );
+                }
+            });
+            if (myJobId !== activeJobId || signal.aborted) return;
+            lastOcrData = result?.data || {};
+            await applyFilterAndTranslate(true);
+        } catch (err) {
+            if (myJobId !== activeJobId || signal.aborted || err?.name === 'AbortError') return;
+            console.error('OCR lỗi:', err);
+            setProgress(0, '❌ Không thể quét ảnh. Vui lòng thử lại.', false);
+            notify('❌ Có lỗi khi quét ảnh!', 'error');
+        }
+    }
+
     async function processImage(file) {
         if (!file) return;
         if (!file.type || !file.type.startsWith('image/')) {
@@ -841,6 +940,7 @@
         currentRegions = [];
         translationCache.clear();
         syncActionButtons();
+        updateSummaryTitle();
         if (dom.imageTextSummary) dom.imageTextSummary.innerHTML = '';
         if (dom.imageTextDetails) dom.imageTextDetails.open = false;
 
@@ -858,50 +958,17 @@
         hasImage = true;
         currentImg = img;
         currentImageData = captureOriginalImageData(img);
+        if (dom.dropZone) dom.dropZone.hidden = true;
         dom.imageWorkspace.hidden = false;
         dom.originalPreview.src = url;
         redrawCurrentCanvas();
         setViewMode('translated');
 
-        if (typeof Tesseract === 'undefined') {
-            setProgress(0, '❌ Thư viện OCR chưa tải xong.', false);
-            notify('❌ Thư viện OCR chưa tải xong!', 'error');
-            return;
-        }
-
-        const ocrLang = resolveOcrLang(app);
-        const { canvas: prepCanvas, scale } = buildPreprocessedCanvas(img);
-        lastOcrScale = scale;
-
-        setProgress(0, `❄️ Đang quét chữ (${ocrLang === 'eng+vie' ? 'Tự động Anh + Việt' : ocrLang})...`, true);
-
-        try {
-            const result = await runTesseract(prepCanvas, ocrLang, (msg) => {
-                if (myJobId !== activeJobId || signal.aborted) return;
-                if (typeof msg?.progress === 'number') {
-                    const pct = Math.round(msg.progress * 100);
-                    setProgress(
-                        pct,
-                        msg.status === 'recognizing text'
-                            ? `❄️ Đang nhận diện chữ: ${pct}%`
-                            : `❄️ Đang tải gói OCR: ${pct}%`,
-                        true
-                    );
-                }
-            });
-            if (myJobId !== activeJobId || signal.aborted) return;
-            lastOcrData = result?.data || {};
-            await applyFilterAndTranslate(true);
-        } catch (err) {
-            if (myJobId !== activeJobId || signal.aborted || err?.name === 'AbortError') return;
-            console.error('OCR lỗi:', err);
-            setProgress(0, '❌ Không thể quét ảnh. Vui lòng thử lại.', false);
-            notify('❌ Có lỗi khi quét ảnh!', 'error');
-        }
+        await runOcrOnCurrentImage();
     }
 
     function bindEvents() {
-        const { dropZone, imageInput } = dom;
+        const { dropZone, imageInput, imageWorkspace } = dom;
         dropZone.addEventListener('click', () => imageInput.click());
         dropZone.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -912,16 +979,20 @@
         imageInput.addEventListener('change', (e) => {
             const file = e.target.files?.[0];
             if (file) processImage(file);
+            e.target.value = '';
         });
 
-        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((ev) => {
-            dropZone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); });
-        });
-        ['dragenter', 'dragover'].forEach((ev) => dropZone.addEventListener(ev, () => dropZone.classList.add('dragover')));
-        ['dragleave', 'drop'].forEach((ev) => dropZone.addEventListener(ev, () => dropZone.classList.remove('dragover')));
-        dropZone.addEventListener('drop', (e) => {
-            const file = e.dataTransfer?.files?.[0];
-            if (file) processImage(file);
+        [dropZone, imageWorkspace].forEach((zone) => {
+            if (!zone) return;
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((ev) => {
+                zone.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); });
+            });
+            ['dragenter', 'dragover'].forEach((ev) => zone.addEventListener(ev, () => zone.classList.add('dragover')));
+            ['dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, () => zone.classList.remove('dragover')));
+            zone.addEventListener('drop', (e) => {
+                const file = e.dataTransfer?.files?.[0];
+                if (file) processImage(file);
+            });
         });
 
         document.addEventListener('paste', (e) => {
@@ -930,7 +1001,12 @@
             for (const item of e.clipboardData?.items || []) {
                 if (item.type?.startsWith('image/')) {
                     const file = item.getAsFile();
-                    if (file) { e.preventDefault(); processImage(file); break; }
+                    if (file) {
+                        e.preventDefault();
+                        notify('🖼️ Đang nhận ảnh từ clipboard...', 'success');
+                        processImage(file);
+                        break;
+                    }
                 }
             }
         });
@@ -940,6 +1016,17 @@
         dom.filterSelect?.addEventListener('change', () => {
             if (lastOcrData && currentImg) applyFilterAndTranslate(false);
         });
+        dom.ocrLangSelect?.addEventListener('change', () => {
+            if (hasImage && currentImg) runOcrOnCurrentImage();
+        });
+        dom.retranslateImageBtn?.addEventListener('click', () => {
+            if (lastOcrData && currentImg) {
+                applyFilterAndTranslate(true);
+            } else if (hasImage && currentImg) {
+                runOcrOnCurrentImage();
+            }
+        });
+        dom.changeImageBtn?.addEventListener('click', () => imageInput.click());
 
         dom.downloadImageBtn?.addEventListener('click', () => {
             if (!hasImage || !dom.canvas || dom.canvas.width === 0) return;
@@ -972,6 +1059,14 @@
         });
     }
 
+    function onTargetLangChange() {
+        const panel = document.getElementById('imagePanel');
+        if (!panel || !panel.classList.contains('active')) return;
+        if (hasImage && currentImg && lastOcrData && currentRegions.length > 0) {
+            applyFilterAndTranslate(false);
+        }
+    }
+
     function init() {
         if (initialized) return;
         dom = {
@@ -982,7 +1077,10 @@
             originalPreview: document.getElementById('imageOriginalPreview'),
             viewOriginalBtn: document.getElementById('imageViewOriginalBtn'),
             viewTranslatedBtn: document.getElementById('imageViewTranslatedBtn'),
+            ocrLangSelect: document.getElementById('ocrLangSelect'),
             filterSelect: document.getElementById('ocrFilterSelect'),
+            retranslateImageBtn: document.getElementById('retranslateImageBtn'),
+            changeImageBtn: document.getElementById('changeImageBtn'),
             downloadImageBtn: document.getElementById('downloadImageBtn'),
             sendImageTextBtn: document.getElementById('sendImageTextBtn'),
             removeImageBtn: document.getElementById('removeImageBtn'),
@@ -990,6 +1088,7 @@
             ocrProgressBar: document.getElementById('ocrProgressBar'),
             ocrStatus: document.getElementById('ocrStatus'),
             imageTextDetails: document.getElementById('imageTextDetails'),
+            imageTextSummaryTitle: document.getElementById('imageTextSummaryTitle'),
             imageTextSummary: document.getElementById('imageTextSummary')
         };
         if (!dom.dropZone || !dom.imageInput || !dom.imageWorkspace || !dom.canvas) return;
@@ -999,5 +1098,5 @@
         initialized = true;
     }
 
-    window.ShenheImageTranslator = { init };
+    window.ShenheImageTranslator = { init, onTargetLangChange };
 })();

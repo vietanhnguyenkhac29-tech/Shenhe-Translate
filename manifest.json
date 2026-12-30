@@ -1,7 +1,7 @@
 {
   "name": "Shenhe Translate",
   "short_name": "Shenhe",
-  "description": "Ứng dụng dịch thuật đa ngôn ngữ lấy cảm hứng từ Shenhe (Genshin Impact) với OCR, giọng nói và giao diện Glassmorphism.",
+  "description": "Ứng dụng dịch thuật đa ngôn ngữ lấy cảm hứng từ Shenhe (Genshin Impact) với dịch ảnh tại chỗ, tài liệu PDF/ZIP, từ điển thuật ngữ riêng, giọng nói và Flashcard 3D.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

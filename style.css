@@ -250,8 +250,26 @@ summary:focus-visible,
 /* Chế độ giảm hiệu ứng mờ cho máy yếu */
 body.reduced-fx .bg-overlay {
     filter: none;
-    opacity: 0.14;
+    opacity: 0.1;
     transform: none;
+}
+
+body.reduced-fx {
+    --glass-bg: rgba(244, 251, 255, 0.97);
+    --glass-strong: #f6fbff;
+    --surface-bg: rgba(255, 255, 255, 0.94);
+    --surface-elevated: #ffffff;
+    --logo-pill-bg: #f4fbff;
+    --toast-bg: #0d2638;
+}
+
+body.dark-mode.reduced-fx {
+    --glass-bg: rgba(11, 26, 46, 0.97);
+    --glass-strong: #0c1d34;
+    --surface-bg: rgba(15, 36, 62, 0.94);
+    --surface-elevated: #142f52;
+    --logo-pill-bg: #0e223b;
+    --toast-bg: #0e223b;
 }
 
 body.reduced-fx .aurora-layer {
@@ -278,6 +296,17 @@ body.reduced-fx .toast {
 
 body.reduced-fx .logo-text h1 {
     animation: none;
+}
+
+body.modal-open {
+    overflow: hidden;
+}
+
+body.modal-open .settings-panel,
+body.modal-open .history-panel {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
 }
 
 /* Hiệu ứng tuyết rơi nhiều lớp chiều sâu (GPU transform) */
@@ -903,6 +932,14 @@ body.dark-mode #docDropZone {
     flex-direction: column;
     gap: 14px;
     min-width: 0;
+    border-radius: var(--radius-md);
+    transition: box-shadow 0.2s ease, outline-color 0.2s ease;
+}
+
+#imageWorkspace.dragover {
+    outline: 2px dashed var(--primary-color);
+    outline-offset: 6px;
+    box-shadow: 0 0 0 6px rgba(77, 198, 228, 0.12);
 }
 
 /* Thanh công cụ media (Image In-Place) */
@@ -973,6 +1010,8 @@ body.dark-mode .media-toolbar {
 }
 
 /* Action chips trong media toolbar */
+#retranslateImageBtn,
+#changeImageBtn,
 #downloadImageBtn,
 #sendImageTextBtn,
 #removeImageBtn,
@@ -980,13 +1019,13 @@ body.dark-mode .media-toolbar {
     position: static;
     width: auto;
     height: auto;
-    min-height: 36px;
-    padding: 7px 13px;
+    min-height: 34px;
+    padding: 6px 12px;
     border-radius: 999px;
     border: 1px solid var(--input-border);
     background: var(--surface-elevated);
     color: var(--text-dark);
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     display: inline-flex;
@@ -997,17 +1036,27 @@ body.dark-mode .media-toolbar {
     transition: all 0.18s ease;
 }
 
+#retranslateImageBtn i,
+#changeImageBtn i,
 #downloadImageBtn i,
 #sendImageTextBtn i {
     color: var(--primary-color);
 }
 
+#retranslateImageBtn:hover:not(:disabled),
+#changeImageBtn:hover:not(:disabled),
 #downloadImageBtn:hover:not(:disabled),
 #sendImageTextBtn:hover:not(:disabled) {
     background: var(--surface-hover);
     border-color: var(--primary-color);
     color: var(--cryo-deep);
     transform: translateY(-1px);
+}
+
+#retranslateImageBtn:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+    transform: none;
 }
 
 #removeImageBtn i,
@@ -1875,7 +1924,7 @@ body.dark-mode #imageOriginalPreview {
     outline: 1px solid var(--glass-border-outer);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-lg);
-    z-index: 110;
+    z-index: 120;
     transform: translateX(-16px) scale(0.97);
     opacity: 0;
     visibility: hidden;
@@ -2220,7 +2269,21 @@ body.dark-mode #imageOriginalPreview {
     flex: 1;
 }
 
+.history-item-restore {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 6px;
+}
+
 .history-panel-item .source-text {
+    display: block;
     font-size: 0.85rem;
     font-weight: 500;
     color: var(--text-dark);
@@ -2231,6 +2294,7 @@ body.dark-mode #imageOriginalPreview {
 }
 
 .history-panel-item .target-text {
+    display: block;
     font-size: 0.82rem;
     color: var(--cryo-deep);
     white-space: nowrap;
@@ -2301,7 +2365,7 @@ body.dark-mode #imageOriginalPreview {
 /* --- 12. TOAST NOTIFICATION --- */
 .toast {
     position: fixed;
-    bottom: 22px;
+    bottom: 20px;
     left: 50%;
     transform: translateX(-50%) translateY(90px);
     background: var(--toast-bg);
@@ -2309,15 +2373,19 @@ body.dark-mode #imageOriginalPreview {
     -webkit-backdrop-filter: blur(12px);
     color: var(--toast-text);
     border: 1px solid rgba(142, 229, 250, 0.28);
-    padding: 10px 20px;
+    padding: 9px 18px;
     border-radius: 999px;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     font-weight: 500;
     z-index: 300;
     opacity: 0;
     pointer-events: none;
-    max-width: min(92vw, 460px);
+    max-width: min(92vw, 480px);
     text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
     box-shadow: var(--shadow-md);
     transition: transform 0.25s var(--ease-frost), opacity 0.25s ease;
 }
@@ -2325,6 +2393,27 @@ body.dark-mode #imageOriginalPreview {
 .toast.show {
     transform: translateX(-50%) translateY(0);
     opacity: 1;
+}
+
+.toast.has-action.show {
+    pointer-events: auto;
+}
+
+.toast-action-btn {
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease;
+}
+
+.toast-action-btn:hover {
+    background: rgba(255, 255, 255, 0.28);
 }
 
 .toast.success { background: rgba(24, 121, 78, 0.94); border-color: rgba(110, 231, 183, 0.45); color: #fff; }
@@ -2480,6 +2569,80 @@ body.dark-mode .chip-btn.active {
     text-decoration: line-through;
 }
 
+.image-text-editable {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.image-region-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.image-region-src {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.image-region-conf {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.image-region-edit-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.image-region-input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--input-border);
+    background: var(--surface-elevated);
+    color: var(--text-dark);
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.image-region-input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: var(--focus-ring);
+}
+
+.image-text-editable.is-excluded .image-region-input {
+    text-decoration: line-through;
+}
+
+.insight-stale-banner {
+    margin-bottom: 10px;
+    padding: 7px 11px;
+    border-radius: 8px;
+    background: rgba(201, 122, 0, 0.14);
+    border: 1px solid rgba(201, 122, 0, 0.34);
+    color: var(--accent-amber);
+    font-size: 0.79rem;
+    font-weight: 600;
+}
+
+body.dark-mode .insight-stale-banner {
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.36);
+    color: var(--accent-amber);
+}
+
 .chip-btn-primary {
     background: var(--surface-hover);
     border-color: rgba(77, 198, 228, 0.45);
@@ -2494,6 +2657,18 @@ body.dark-mode .chip-btn.active {
 
 .chip-btn-danger:hover:not(:disabled) i {
     color: var(--accent-red);
+}
+
+.chip-btn-danger-solid {
+    background: var(--shenhe-crimson);
+    border-color: var(--shenhe-crimson);
+    color: #fff;
+}
+
+.chip-btn-danger-solid:hover:not(:disabled) {
+    background: #ad2f3d;
+    border-color: #ad2f3d;
+    color: #fff;
 }
 
 .chip-badge {
@@ -2712,6 +2887,29 @@ body.dark-mode .chip-btn.active {
 }
 
 /* Glossary */
+.glossary-modal-card {
+    max-width: 640px;
+}
+
+.confirm-backdrop {
+    z-index: 280;
+}
+
+.confirm-modal-card {
+    max-width: 420px;
+}
+
+.confirm-modal-card .modal-header h3 i {
+    color: var(--accent-amber);
+}
+
+.confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+}
+
 .glossary-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -3264,6 +3462,8 @@ body.dark-mode .chip-btn.active {
 
     #imageViewOriginalBtn,
     #imageViewTranslatedBtn,
+    #retranslateImageBtn,
+    #changeImageBtn,
     #downloadImageBtn,
     #sendImageTextBtn,
     #removeImageBtn,

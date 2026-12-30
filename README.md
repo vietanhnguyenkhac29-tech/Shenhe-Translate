@@ -19,7 +19,7 @@
     <img src="https://img.shields.io/badge/PWA-Cài_Như_App-2E7D32?style=for-the-badge&logo=pwa&logoColor=white" alt="PWA Ready" />
   </a>
   <img src="https://img.shields.io/badge/Ngôn_Ngữ_Hỗ_Trợ-18-1E2D3D?style=for-the-badge" alt="18 Ngôn ngữ" />
-  <img src="https://img.shields.io/badge/Version-v5.0_Glacial_Cryo-1698BA?style=for-the-badge" alt="Shenhe Translate v5.0" />
+  <img src="https://img.shields.io/badge/Version-v1.1.0_Glacial_Cryo-1698BA?style=for-the-badge" alt="Shenhe Translate v1.1.0" />
 </p>
 
 **[🌐 Mở ứng dụng ngay](https://vietanhnguyenkhac29-tech.github.io/Shenhe-Translate/)** · **[✨ Khám phá tính năng](#-điểm-khiến-bạn-sẽ-thích-shenhe-translate)** · **[🚀 Chạy trên máy](#-tự-chạy-trên-máy-trong-30-giây)** · **[🤝 Đóng góp](#-cùng-nhau-phát-triển)**
@@ -98,7 +98,7 @@ Google Dịch rất mạnh về độ phủ ngôn ngữ và ứng dụng di đ�
 - **Lớp khí quyển `.aurora-layer` & `.frost-vignette`**, **12 bông tuyết GPU có chiều sâu** (bật/tắt riêng, tự tôn trọng `prefers-reduced-motion`).
 - Tùy chọn **Giảm hiệu ứng mờ** giúp chạy mượt cả trên điện thoại cấu hình vừa.
 - **Responsive sắc nét từ `360px` đến `1440px+`:** 4 tab (*Văn bản · Hình ảnh · Tài liệu · Trang web*) nằm gọn trên **1 hàng duy nhất** không tràn ngang, thông báo Toast nằm gọn trên nút Lịch sử.
-- **Cài đặt như ứng dụng (PWA):** Thêm ngay ra màn hình chính trên điện thoại hoặc máy tính nhờ `manifest.json` và Service Worker `shenhe-translate-v5`.
+- **Cài đặt như ứng dụng (PWA):** Thêm ngay ra màn hình chính trên điện thoại hoặc máy tính nhờ `manifest.json` và Service Worker `shenhe-translate-v8`.
 
 ---
 
@@ -147,7 +147,7 @@ flowchart LR
 | OCR & Ảnh | [Tesseract.js v5](https://github.com/naptha/tesseract.js) + HTML5 Canvas (In-Place Rendering) |
 | Tài liệu & Lưu trữ nén | [PDF.js 3.11.174](https://mozilla.github.io/pdf.js/) + [JSZip 3.10.1](https://stuk.github.io/jszip/) |
 | Giọng nói | Web Speech API (`SpeechRecognition` & `SpeechSynthesis`) |
-| Lưu trữ & PWA | `localStorage`, Web App Manifest, Service Worker `shenhe-translate-v5` (`Network-First` cho mã nguồn) |
+| Lưu trữ & PWA | `localStorage`, Web App Manifest, Service Worker `shenhe-translate-v8` (`Network-First` cho mã nguồn) |
 | Font & Icon | Google Fonts (`Cinzel`, `Inter`), Font Awesome 6.4 |
 
 ---
@@ -169,7 +169,7 @@ Shenhe-Translate/
 ├── image-translator.js        # Engine OCR & vẽ bản dịch trực tiếp lên Canvas (In-Place)
 ├── doc-translator.js          # Engine dịch tài liệu PDF, ZIP & các định dạng văn bản/mã nguồn
 ├── pwa.js                     # Đăng ký Service Worker & cài đặt ứng dụng
-├── sw.js                      # Service Worker v5 quản lý cache tĩnh & CDN thông minh
+├── sw.js                      # Service Worker v8 quản lý cache tĩnh & CDN thông minh
 ├── manifest.json              # Cấu hình PWA (tương thích GitHub Pages)
 ├── README.md                  # Tài liệu giới thiệu dự án
 ├── TODO.md                    # Ghi chú hoàn thiện & lộ trình phát triển

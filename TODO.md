@@ -1,5 +1,17 @@
 # TODO — Shenhe Translate
 
+## ✅ Đã hoàn thành (v1.1.0 — Full User QA Fixes & Image Editor Polish)
+- [x] Sửa lỗi nút **Đảo ngược ngôn ngữ** (`swapBtn`) tự dịch ngược sai và nhân đôi văn bản nguồn sang ô đích khi ô đích trống; chỉ hoán đổi và dịch lại khi ô đích thực sự có bản dịch hợp lệ.
+- [x] Chặn gọi API lãng phí khi ngôn ngữ nguồn và đích trùng nhau (`Tiếng Việt → Tiếng Việt`) ở cả Dịch chính lẫn So sánh 2 nguồn; bổ sung cảnh báo thông minh khi chế độ Tự động phát hiện đúng ngôn ngữ đích.
+- [x] Nâng cấp **So sánh 2 nguồn** → **Dùng bản này**: tự hiển thị `Phát hiện` ngôn ngữ, giữ đầy đủ hộp **Phiên âm (Pinyin/Romaji)**, tự lưu vào **Lịch sử dịch** (kèm phiên âm khi khôi phục) và đồng bộ khung **Song ngữ**.
+- [x] Dừng giọng đọc (`speechSynthesis.cancel()`) khi nhấn **Xóa văn bản**, **Đóng Flashcard**, hoặc chuyển thẻ Flashcard; đồng bộ ẩn/hiện toàn bộ nút giọng nói (`Mic`, 2 nút `Loa`, nút `Nghe` Flashcard) theo công tắc **Giọng nói** trong Cài đặt.
+- [x] Ghi nhớ cặp ngôn ngữ `sourceLang` / `targetLang` trong `localStorage`, hủy timer tự động dịch cũ khi bấm dịch tay/đảo chiều, phản hồi toast rõ ràng cho nút `Dán`, `Sao chép`, `Đọc` khi trống hoặc thiếu quyền.
+- [x] Đánh dấu cảnh báo dữ liệu cũ (`insight-stale-banner`) trên khung **Kiểm chứng ngược / Song ngữ** khi người dùng sửa văn bản gốc hoặc đổi ngôn ngữ.
+- [x] Thêm hộp thoại xác nhận **Glacial Cryo** trước khi **Xóa toàn bộ Lịch sử** / **Xóa hết Thuật ngữ**, cùng nút **Hoàn tác (Undo)** ngay trên Toast khi xóa từng mục đơn lẻ.
+- [x] Khắc phục lỗi panel **Lịch sử ghim** đè lên **Cài đặt** trên mobile và che **Modal**; khóa cuộn nền khi mở modal; tăng độ đặc nền khi bật **Giảm hiệu ứng mờ** ở cả Light & Dark Mode để chữ nền không xuyên qua.
+- [x] Nâng cấp lớn tab **Hình ảnh**: ẩn dropzone sau khi tải ảnh, thêm ô chọn **ngôn ngữ OCR** riêng (tự quét lại khi đổi), nút **Dịch lại**, nút **Đổi ảnh**, kéo-thả trực tiếp lên ảnh, tự dịch lại khi đổi ngôn ngữ đích, và **chỉnh sửa trực tiếp bản dịch từng cụm chữ** (cập nhật `<canvas>` tức thì trước khi tải PNG) kèm nút sao chép từng cụm.
+- [x] Cải thiện tab **Tài liệu** (ghi rõ 16 định dạng hỗ trợ), mở rộng modal **Thuật ngữ** (hết cắt chữ placeholder, fix lỗi `$` trong `restore`, validate form bằng toast), sửa lỗi **A11y** (bỏ nút lồng trong thẻ Lịch sử, `aria-hidden` trên mặt sau Flashcard), nâng `sw.js` lên `shenhe-translate-v8`.
+
 ## ✅ Đã hoàn thành (v6.0 — OCR Noise Filter & Mobile UX Polish)
 - [x] Nâng cấp `image-translator.js`: tỉa từ rác theo `words` để `bbox` ôm khít chữ thật, bộ lọc chất lượng ký tự đa tầng (lọc ký tự `| \ / = - _`, từ Latin vô nghĩa, bbox quá rộng độ tin cậy thấp), khử chồng lấp bbox và vẽ `<canvas>` 2 lớp (nền trước → chữ sau, không bao giờ cắt cụt chữ dòng trên).
 - [x] Thêm chọn **Mức lọc OCR** (`Chặt` / `Vừa` / `Tất cả`) và checkbox bật/tắt từng dòng chữ ngay bên dưới ảnh (vẽ lại canvas tức thì, không cần quét lại).
@@ -46,4 +58,4 @@
 ## 🔜 Đề xuất tiếp theo
 - [ ] Tùy chọn nhập API key riêng (DeepL / Gemini) lưu cục bộ nếu người dùng cần dịch AI chất lượng cao.
 - [ ] Hỗ trợ đa ngôn ngữ cho chính giao diện web (Việt / Anh).
-- [ ] Cho phép sửa nhanh nội dung từng hộp chữ trực tiếp trên ảnh trước khi xuất PNG.
+- [x] Cho phép sửa nhanh nội dung từng hộp chữ trực tiếp trên ảnh trước khi xuất PNG.

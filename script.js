@@ -65,7 +65,17 @@ document.addEventListener('DOMContentLoaded', () => {
             translations: document.getElementById('translationCount'),
             history: document.getElementById('historyCount')
         },
-        toast: document.getElementById('toast')
+        toast: document.getElementById('toast'),
+        toastText: document.getElementById('toastText'),
+        toastAction: document.getElementById('toastActionBtn'),
+        confirm: {
+            modal: document.getElementById('confirmModal'),
+            title: document.getElementById('confirmModalTitle'),
+            message: document.getElementById('confirmModalMessage'),
+            ok: document.getElementById('confirmOkBtn'),
+            cancel: document.getElementById('confirmCancelBtn'),
+            close: document.getElementById('confirmCloseBtn')
+        }
     };
 
     // --- 2. BẢNG ÁNH XẠ ĐẦY ĐỦ 18 NGÔN NGỮ ---
@@ -141,7 +151,9 @@ document.addEventListener('DOMContentLoaded', () => {
         snowEffect: true,
         reducedFx: false,
         autoFallback: true,
-        historyPinned: false
+        historyPinned: false,
+        sourceLang: 'auto',
+        targetLang: 'vi'
     };
 
     function safeLoadJSON(key, fallback) {
@@ -163,11 +175,15 @@ document.addEventListener('DOMContentLoaded', () => {
     let recognition = null;
     let translateTimeout = null;
     let toastTimeout = null;
+    let toastActionHandler = null;
     let activeController = null;
     let lastDetectedLang = null;
+    let lastTranslatedSource = '';
+    let lastRomanization = '';
     let hasValidTranslation = false;
     let showFavoritesOnly = false;
     let isTranslating = false;
+    let confirmResolver = null;
 
     // --- 4. HÀM TIỆN ÍCH ---
     function normalizeLangCode(code) {
@@ -253,16 +269,78 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function showToast(message, type = '') {
-        UI.toast.textContent = message;
-        UI.toast.className = 'toast' + (type ? ' ' + type : '');
+    function hideToast() {
+        clearTimeout(toastTimeout);
+        UI.toast.classList.remove('show');
+        toastActionHandler = null;
+        if (UI.toastAction) {
+            UI.toastAction.hidden = true;
+            UI.toastAction.textContent = '';
+        }
+    }
+
+    function showToast(message, type = '', options = null) {
+        if (UI.toastText) {
+            UI.toastText.textContent = message;
+        } else {
+            UI.toast.textContent = message;
+        }
+
+        const hasAction = Boolean(options?.actionLabel && typeof options?.onAction === 'function');
+        toastActionHandler = hasAction ? options.onAction : null;
+        if (UI.toastAction) {
+            UI.toastAction.hidden = !hasAction;
+            UI.toastAction.textContent = hasAction ? options.actionLabel : '';
+        }
+
+        UI.toast.className = 'toast' + (type ? ' ' + type : '') + (hasAction ? ' has-action' : '');
         // Buộc reflow để toast lặp lại vẫn có hiệu ứng
         void UI.toast.offsetWidth;
         UI.toast.classList.add('show');
         clearTimeout(toastTimeout);
-        toastTimeout = setTimeout(() => {
-            UI.toast.classList.remove('show');
-        }, 3000);
+        const duration = Number(options?.duration) || (hasAction ? 5000 : 3000);
+        toastTimeout = setTimeout(hideToast, duration);
+    }
+
+    if (UI.toastAction) {
+        UI.toastAction.addEventListener('click', () => {
+            const handler = toastActionHandler;
+            hideToast();
+            if (typeof handler === 'function') handler();
+        });
+    }
+
+    function closeConfirm(result) {
+        if (UI.confirm.modal) UI.confirm.modal.hidden = true;
+        if (confirmResolver) {
+            const resolve = confirmResolver;
+            confirmResolver = null;
+            resolve(Boolean(result));
+        }
+    }
+
+    function showConfirm({ title = 'Xác nhận', message = 'Bạn có chắc chắn muốn thực hiện thao tác này?', confirmLabel = 'Xác nhận' } = {}) {
+        if (!UI.confirm.modal) return Promise.resolve(window.confirm(message));
+        if (confirmResolver) closeConfirm(false);
+
+        UI.confirm.title.innerHTML = `<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ${escapeHtml(title)}`;
+        UI.confirm.message.textContent = message;
+        UI.confirm.ok.textContent = confirmLabel;
+        UI.confirm.modal.hidden = false;
+        UI.confirm.ok.focus();
+
+        return new Promise((resolve) => {
+            confirmResolver = resolve;
+        });
+    }
+
+    if (UI.confirm.modal) {
+        UI.confirm.ok.addEventListener('click', () => closeConfirm(true));
+        UI.confirm.cancel.addEventListener('click', () => closeConfirm(false));
+        UI.confirm.close.addEventListener('click', () => closeConfirm(false));
+        UI.confirm.modal.addEventListener('click', (e) => {
+            if (e.target === UI.confirm.modal) closeConfirm(false);
+        });
     }
 
     function setTranslatingState(active) {
@@ -450,6 +528,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
             UI.settings.autoFallback.checked = settings.autoFallback !== false;
 
+            if (settings.sourceLang && selectHasValue(UI.lang.source, settings.sourceLang)) {
+                UI.lang.source.value = settings.sourceLang;
+            }
+            if (settings.targetLang && selectHasValue(UI.lang.target, settings.targetLang)) {
+                UI.lang.target.value = settings.targetLang;
+            }
+
             this.syncVoiceButtonVisibility();
 
             if (settings.historyPinned) {
@@ -469,7 +554,15 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         syncVoiceButtonVisibility() {
-            UI.btn.voiceInput.hidden = !isSpeechRecognitionSupported || !settings.speech;
+            const speechOn = Boolean(settings.speech);
+            UI.btn.voiceInput.hidden = !isSpeechRecognitionSupported || !speechOn;
+            UI.btn.speakSource.hidden = !speechOn;
+            UI.btn.speakTarget.hidden = !speechOn;
+            if (!speechOn) {
+                UI.btn.stopSpeak.hidden = true;
+            }
+            const fcSpeak = document.getElementById('flashcardSpeakBtn');
+            if (fcSpeak) fcSpeak.hidden = !speechOn;
         },
 
         activateTab(tabId) {
@@ -501,6 +594,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
 
         async performTranslation(inputText = null) {
+            clearTimeout(translateTimeout);
             const rawText = inputText !== null ? inputText : UI.text.source.value;
             const text = rawText.trim();
             if (!text) {
@@ -513,15 +607,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
+            const sl = UI.lang.source.value;
+            const tl = UI.lang.target.value;
+
+            if (sl !== 'auto' && sl === tl) {
+                showToast(`⚠️ Ngôn ngữ nguồn và đích đều là ${LANG_NAMES[tl] || tl}`, 'warning');
+                return;
+            }
+
             // Hủy request cũ nếu đang chạy (chống race condition khi gõ Auto Translate)
             if (activeController) activeController.abort();
             activeController = new AbortController();
             const { signal } = activeController;
 
             setTranslatingState(true);
-
-            const sl = UI.lang.source.value;
-            const tl = UI.lang.target.value;
             const startTime = Date.now();
 
             try {
@@ -534,11 +633,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 const duration = Date.now() - startTime;
                 UI.text.target.value = finalText;
                 hasValidTranslation = true;
+                lastTranslatedSource = text;
 
                 // Hiển thị phiên âm (Pinyin / Romaji / Romanization) nếu có và khác bản dịch thuần
                 const roman = (result.romanization || '').trim();
-                if (roman && roman.toLowerCase() !== finalText.trim().toLowerCase()) {
-                    UI.text.romanText.textContent = roman;
+                lastRomanization = roman && roman.toLowerCase() !== finalText.trim().toLowerCase() ? roman : '';
+                if (lastRomanization) {
+                    UI.text.romanText.textContent = lastRomanization;
                     UI.text.romanBox.hidden = false;
                 } else {
                     UI.text.romanText.textContent = '';
@@ -565,24 +666,40 @@ document.addEventListener('DOMContentLoaded', () => {
                     ? `Nguồn: MyMemory (dự phòng) • ${duration}ms${glossarySuffix}`
                     : `Nguồn: Google • ${duration}ms${glossarySuffix}`;
 
-                this.addToHistory(text, finalText, sl === 'auto' ? (detected || 'auto') : sl, tl, duration, result.provider);
-                this.incrementTranslationCount();
+                const sameDetected = sl === 'auto' && detected && detected === tl;
+                if (!sameDetected) {
+                    this.addToHistory(
+                        text,
+                        finalText,
+                        sl === 'auto' ? (detected || 'auto') : sl,
+                        tl,
+                        duration,
+                        result.provider,
+                        lastRomanization
+                    );
+                    this.incrementTranslationCount();
+                }
 
                 // Tự cập nhật khung Song ngữ nếu người dùng đang bật chế độ đó
                 window.ShenheFeatures?.refreshBilingualIfActive?.();
 
-                showToast(
-                    usedFallback
-                        ? '✅ Dịch thành công (nguồn dự phòng MyMemory)'
-                        : (appliedCount > 0
-                            ? `✅ Dịch thành công (áp dụng ${appliedCount} thuật ngữ)!`
-                            : '✅ Dịch thành công!'),
-                    'success'
-                );
+                if (sameDetected) {
+                    showToast(`ℹ️ Văn bản gốc đã là ${LANG_NAMES[tl] || tl}`, 'warning');
+                } else {
+                    showToast(
+                        usedFallback
+                            ? '✅ Dịch thành công (nguồn dự phòng MyMemory)'
+                            : (appliedCount > 0
+                                ? `✅ Dịch thành công (áp dụng ${appliedCount} thuật ngữ)!`
+                                : '✅ Dịch thành công!'),
+                        'success'
+                    );
+                }
             } catch (err) {
                 if (signal.aborted) return;
                 console.error('Lỗi dịch:', err);
                 hasValidTranslation = false;
+                lastRomanization = '';
                 UI.text.target.value = '';
                 UI.text.romanText.textContent = '';
                 UI.text.romanBox.hidden = true;
@@ -604,22 +721,61 @@ document.addEventListener('DOMContentLoaded', () => {
             UI.btn.translate.addEventListener('click', () => this.performTranslation());
 
             UI.lang.source.addEventListener('change', () => {
+                settings.sourceLang = UI.lang.source.value;
+                this.saveSettings();
                 if (UI.lang.source.value !== 'auto') {
                     UI.lang.detected.textContent = '';
                     lastDetectedLang = null;
                 }
+                if (hasValidTranslation) {
+                    hasValidTranslation = false;
+                    window.ShenheFeatures?.markInsightStale?.('Ngôn ngữ đã thay đổi — nhấn Dịch Ngay để cập nhật.');
+                }
+            });
+
+            UI.lang.target.addEventListener('change', () => {
+                settings.targetLang = UI.lang.target.value;
+                this.saveSettings();
+                if (hasValidTranslation) {
+                    hasValidTranslation = false;
+                    window.ShenheFeatures?.markInsightStale?.('Ngôn ngữ đích đã thay đổi — nhấn Dịch Ngay để cập nhật.');
+                }
+                window.ShenheImageTranslator?.onTargetLangChange?.();
             });
 
             UI.text.source.addEventListener('input', () => {
                 updateCharCount();
+                const currentTrimmed = UI.text.source.value.trim();
+
+                if (!currentTrimmed) {
+                    clearTimeout(translateTimeout);
+                    hasValidTranslation = false;
+                    lastTranslatedSource = '';
+                    lastRomanization = '';
+                    lastDetectedLang = null;
+                    UI.text.target.value = '';
+                    UI.text.provider.textContent = '';
+                    UI.text.romanText.textContent = '';
+                    UI.text.romanBox.hidden = true;
+                    UI.lang.detected.textContent = '';
+                    window.ShenheFeatures?.resetInsight?.();
+                    return;
+                }
+
+                if (currentTrimmed !== lastTranslatedSource) {
+                    hasValidTranslation = false;
+                    window.ShenheFeatures?.markInsightStale?.('Văn bản gốc đã thay đổi — nhấn Dịch Ngay để cập nhật.');
+                    if (UI.lang.source.value === 'auto') {
+                        UI.lang.detected.textContent = '';
+                        lastDetectedLang = null;
+                    }
+                }
+
                 if (settings.autoTranslate) {
                     clearTimeout(translateTimeout);
-                    const len = UI.text.source.value.trim().length;
-                    if (len > 0) {
-                        translateTimeout = setTimeout(() => {
-                            this.performTranslation();
-                        }, 900);
-                    }
+                    translateTimeout = setTimeout(() => {
+                        this.performTranslation();
+                    }, 900);
                 }
             });
         },
@@ -749,6 +905,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
+                    if (UI.confirm.modal && !UI.confirm.modal.hidden) {
+                        closeConfirm(false);
+                        return;
+                    }
                     this.closeSettings();
                     if (!settings.historyPinned) this.closeHistory();
                 }
@@ -759,6 +919,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setupUtilities() {
             // Đảo ngôn ngữ thông minh (dùng ngôn ngữ vừa phát hiện khi source = auto)
             UI.lang.swapBtn.addEventListener('click', () => {
+                clearTimeout(translateTimeout);
                 const sourceVal = UI.lang.source.value;
                 const targetVal = UI.lang.target.value;
 
@@ -785,24 +946,46 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
 
-                // Chỉ hoán đổi nội dung khi thực sự có bản dịch hợp lệ
-                if (hasValidTranslation && UI.text.target.value) {
+                settings.sourceLang = UI.lang.source.value;
+                settings.targetLang = UI.lang.target.value;
+                this.saveSettings();
+
+                const hadValidSwap = hasValidTranslation && Boolean(UI.text.target.value.trim());
+
+                // Chỉ hoán đổi nội dung & dịch lại khi thực sự có bản dịch hợp lệ ở ô đích
+                if (hadValidSwap) {
                     const prevSource = UI.text.source.value;
                     UI.text.source.value = UI.text.target.value;
                     UI.text.target.value = prevSource;
+                    lastTranslatedSource = '';
+                    lastRomanization = '';
+                    UI.text.romanText.textContent = '';
+                    UI.text.romanBox.hidden = true;
+                    window.ShenheFeatures?.resetInsight?.();
                     updateCharCount();
+                    if (UI.text.source.value.trim()) {
+                        this.performTranslation();
+                    }
+                } else {
+                    hasValidTranslation = false;
+                    lastTranslatedSource = '';
+                    lastRomanization = '';
+                    UI.text.romanText.textContent = '';
+                    UI.text.romanBox.hidden = true;
+                    UI.text.provider.textContent = '';
+                    UI.lang.detected.textContent = '';
+                    window.ShenheFeatures?.resetInsight?.();
+                    showToast('🔄 Đã đảo ngược ngôn ngữ', 'success');
                 }
-
-                if (UI.text.source.value.trim()) {
-                    this.performTranslation();
-                }
-                showToast('🔄 Đã đảo ngược ngôn ngữ', 'success');
             });
 
             // Copy
             UI.btn.copy.addEventListener('click', async () => {
                 const text = UI.text.target.value;
-                if (!text) return;
+                if (!text) {
+                    showToast('ℹ️ Chưa có bản dịch để sao chép', 'warning');
+                    return;
+                }
                 try {
                     await navigator.clipboard.writeText(text);
                     showToast('📋 Đã sao chép bản dịch!', 'success');
@@ -831,39 +1014,18 @@ document.addEventListener('DOMContentLoaded', () => {
             UI.btn.paste.addEventListener('click', async () => {
                 try {
                     const text = await navigator.clipboard.readText();
+                    if (!text || !text.trim()) {
+                        showToast('ℹ️ Clipboard đang trống hoặc không chứa văn bản', 'warning');
+                        return;
+                    }
                     UI.text.source.value = text.slice(0, MAX_CHARS);
-                    updateCharCount();
+                    UI.text.source.dispatchEvent(new Event('input', { bubbles: true }));
                     if (text.length > MAX_CHARS) {
                         showToast(`⚠️ Đã dán và cắt còn ${MAX_CHARS} ký tự`, 'warning');
                     }
-                    if (settings.autoTranslate && UI.text.source.value.trim()) {
-                        this.performTranslation();
-                    }
                 } catch {
-                    showToast('❌ Trình duyệt chưa cho phép đọc clipboard', 'error');
+                    showToast('❌ Không đọc được clipboard — hãy thử nhấn Ctrl+V', 'error');
                 }
-            });
-
-            // Clear
-            UI.btn.clear.addEventListener('click', () => {
-                clearTimeout(translateTimeout);
-                if (activeController) {
-                    activeController.abort();
-                    activeController = null;
-                    setTranslatingState(false);
-                }
-                UI.text.source.value = '';
-                UI.text.target.value = '';
-                UI.text.provider.textContent = '';
-                UI.text.romanText.textContent = '';
-                UI.text.romanBox.hidden = true;
-                UI.lang.detected.textContent = '';
-                lastDetectedLang = null;
-                hasValidTranslation = false;
-                window.ShenheFeatures?.resetInsight?.();
-                updateCharCount();
-                UI.text.source.focus();
-                showToast('🗑️ Đã xóa nội dung', 'success');
             });
 
             // Text-to-Speech (có nút dừng & tốc độ đọc)
@@ -875,7 +1037,10 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             const speak = (text, lang) => {
-                if (!text || !text.trim()) return;
+                if (!text || !text.trim()) {
+                    showToast('ℹ️ Chưa có nội dung để đọc', 'warning');
+                    return;
+                }
                 if (!settings.speech) {
                     showToast('⚠️ Hãy bật tính năng Giọng nói trong Cài đặt', 'warning');
                     return;
@@ -898,16 +1063,47 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.speechSynthesis.speak(utterance);
             };
 
+            // Clear
+            UI.btn.clear.addEventListener('click', () => {
+                clearTimeout(translateTimeout);
+                stopSpeaking();
+                if (activeController) {
+                    activeController.abort();
+                    activeController = null;
+                    setTranslatingState(false);
+                }
+                UI.text.source.value = '';
+                UI.text.target.value = '';
+                UI.text.provider.textContent = '';
+                UI.text.romanText.textContent = '';
+                UI.text.romanBox.hidden = true;
+                UI.lang.detected.textContent = '';
+                lastDetectedLang = null;
+                lastTranslatedSource = '';
+                lastRomanization = '';
+                hasValidTranslation = false;
+                window.ShenheFeatures?.resetInsight?.();
+                updateCharCount();
+                UI.text.source.focus();
+                showToast('🗑️ Đã xóa nội dung', 'success');
+            });
+
             UI.btn.speakSource.addEventListener('click', () => speak(UI.text.source.value, UI.lang.source.value));
             UI.btn.speakTarget.addEventListener('click', () => speak(UI.text.target.value, UI.lang.target.value));
             UI.btn.stopSpeak.addEventListener('click', stopSpeaking);
             this._speak = speak;
+            this._stopSpeaking = stopSpeaking;
         },
 
         // --- CÀI ĐẶT ---
         closeSettings() {
             UI.settings.panel.classList.remove('active');
             UI.btn.settings.setAttribute('aria-expanded', 'false');
+            // Khôi phục bảng lịch sử đã ghim sau khi đóng Cài đặt trên mobile
+            if (settings.historyPinned && window.innerWidth <= 900) {
+                UI.history.panel.classList.add('active');
+                UI.btn.historyToggle.setAttribute('aria-expanded', 'true');
+            }
         },
 
         closeHistory() {
@@ -920,7 +1116,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 const willOpen = !UI.settings.panel.classList.contains('active');
                 UI.settings.panel.classList.toggle('active', willOpen);
                 UI.btn.settings.setAttribute('aria-expanded', String(willOpen));
-                if (willOpen && !settings.historyPinned) this.closeHistory();
+                if (willOpen && (!settings.historyPinned || window.innerWidth <= 900)) {
+                    this.closeHistory();
+                } else if (!willOpen && settings.historyPinned && window.innerWidth <= 900) {
+                    UI.history.panel.classList.add('active');
+                    UI.btn.historyToggle.setAttribute('aria-expanded', 'true');
+                }
             });
 
             UI.btn.closeSettings.addEventListener('click', () => this.closeSettings());
@@ -978,9 +1179,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Đóng panel khi bấm ra ngoài
             document.addEventListener('click', (e) => {
-                const insideSettings = UI.settings.panel.contains(e.target) || UI.btn.settings.contains(e.target);
-                const insideHistory = UI.history.panel.contains(e.target) || UI.btn.historyToggle.contains(e.target);
-                if (!insideSettings) this.closeSettings();
+                const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+                const hit = (el) => Boolean(el && (el.contains(e.target) || path.includes(el)));
+                const insideSettings = hit(UI.settings.panel) || hit(UI.btn.settings);
+                const insideHistory = hit(UI.history.panel) || hit(UI.btn.historyToggle);
+                const insideConfirm = UI.confirm.modal && !UI.confirm.modal.hidden && hit(UI.confirm.modal);
+                const insideToast = hit(UI.toast);
+                if (insideConfirm || insideToast) return;
+                if (!insideSettings && UI.settings.panel.classList.contains('active')) this.closeSettings();
                 if (!insideHistory && !settings.historyPinned) this.closeHistory();
             });
         },
@@ -1049,8 +1255,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 showToast('📄 Đã xuất lịch sử ra file TXT!', 'success');
             });
 
-            UI.btn.clearHistoryPanel.addEventListener('click', () => {
+            UI.btn.clearHistoryPanel.addEventListener('click', async () => {
                 if (translationHistory.length === 0) return;
+                const ok = await showConfirm({
+                    title: 'Xóa toàn bộ lịch sử?',
+                    message: `Bạn có chắc muốn xóa tất cả ${translationHistory.length} mục trong lịch sử dịch? Thao tác này không thể hoàn tác.`,
+                    confirmLabel: 'Xóa tất cả'
+                });
+                if (!ok) return;
                 translationHistory = [];
                 this.saveHistory();
                 this.renderHistory();
@@ -1060,8 +1272,9 @@ document.addEventListener('DOMContentLoaded', () => {
             UI.history.search.addEventListener('input', () => this.renderHistory());
         },
 
-        addToHistory(source, target, sl, tl, duration, provider = 'Google') {
+        addToHistory(source, target, sl, tl, duration, provider = 'Google', romanization = '') {
             const normSl = normalizeLangCode(sl) || 'auto';
+            const cleanRoman = String(romanization || '').trim();
             const existingIdx = translationHistory.findIndex((h) => h.source === source && h.tl === tl && h.sl === normSl);
 
             if (existingIdx !== -1) {
@@ -1070,9 +1283,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 existing.time = Date.now();
                 existing.duration = duration;
                 existing.provider = provider;
+                if (cleanRoman) existing.romanization = cleanRoman;
                 translationHistory.unshift(existing);
             } else {
-                translationHistory.unshift({
+                const entry = {
                     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
                     source,
                     target,
@@ -1082,7 +1296,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     duration,
                     provider,
                     favorite: false
-                });
+                };
+                if (cleanRoman) entry.romanization = cleanRoman;
+                translationHistory.unshift(entry);
             }
 
             if (translationHistory.length > MAX_HISTORY_ITEMS) {
@@ -1123,11 +1339,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             filtered.forEach((item) => {
-                const card = document.createElement('div');
+                const card = document.createElement('article');
                 card.className = 'history-panel-item';
-                card.tabIndex = 0;
-                card.setAttribute('role', 'button');
-                card.setAttribute('aria-label', `Khôi phục bản dịch: ${item.source}`);
 
                 const providerText = item.provider ? ` • ${escapeHtml(item.provider)}` : '';
                 const durationText = typeof item.duration === 'number' ? ` • ${item.duration}ms` : '';
@@ -1136,12 +1349,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 card.innerHTML = `
                     <div class="history-item-top">
-                        <div class="history-item-texts">
-                            <div class="source-text">${escapeHtml(item.source)}</div>
-                            <div class="target-text">${escapeHtml(item.target)}</div>
-                        </div>
+                        <button type="button" class="history-item-texts history-item-restore" aria-label="Khôi phục bản dịch">
+                            <span class="source-text">${escapeHtml(item.source)}</span>
+                            <span class="target-text">${escapeHtml(item.target)}</span>
+                        </button>
                         <div class="history-item-actions">
-                            <button type="button" class="history-mini-btn fav ${item.favorite ? 'is-fav' : ''}" aria-label="Đánh dấu yêu thích" title="Yêu thích">
+                            <button type="button" class="history-mini-btn fav ${item.favorite ? 'is-fav' : ''}" aria-label="${item.favorite ? 'Bỏ yêu thích' : 'Đánh dấu yêu thích'}" aria-pressed="${Boolean(item.favorite)}" title="Yêu thích">
                                 <i class="${item.favorite ? 'fa-solid' : 'fa-regular'} fa-star" aria-hidden="true"></i>
                             </button>
                             <button type="button" class="history-mini-btn copy" aria-label="Sao chép bản dịch" title="Sao chép">
@@ -1161,34 +1374,41 @@ document.addEventListener('DOMContentLoaded', () => {
                     const normSl = normalizeLangCode(item.sl);
                     UI.lang.source.value = selectHasValue(UI.lang.source, normSl) ? normSl : 'auto';
                     if (selectHasValue(UI.lang.target, item.tl)) UI.lang.target.value = item.tl;
+                    settings.sourceLang = UI.lang.source.value;
+                    settings.targetLang = UI.lang.target.value;
+                    this.saveSettings();
+                    lastTranslatedSource = item.source.trim();
+                    lastDetectedLang = normSl && normSl !== 'auto' ? normSl : null;
                     UI.lang.detected.textContent = '';
-                    UI.text.romanText.textContent = '';
-                    UI.text.romanBox.hidden = true;
+
+                    const roman = (item.romanization || '').trim();
+                    lastRomanization = roman && roman.toLowerCase() !== String(item.target).trim().toLowerCase() ? roman : '';
+                    if (lastRomanization) {
+                        UI.text.romanText.textContent = lastRomanization;
+                        UI.text.romanBox.hidden = false;
+                    } else {
+                        UI.text.romanText.textContent = '';
+                        UI.text.romanBox.hidden = true;
+                    }
+
                     UI.text.provider.textContent = item.provider ? `Nguồn: ${item.provider}` : '';
                     hasValidTranslation = true;
                     updateCharCount();
                     this.activateTab('text');
+                    window.ShenheFeatures?.refreshBilingualIfActive?.();
                     // Tôn trọng trạng thái ghim lịch sử
                     if (!settings.historyPinned) this.closeHistory();
                 };
 
-                card.addEventListener('click', restoreItem);
-                card.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        restoreItem();
-                    }
-                });
+                card.querySelector('.history-item-restore').addEventListener('click', restoreItem);
 
-                card.querySelector('.fav').addEventListener('click', (e) => {
-                    e.stopPropagation();
+                card.querySelector('.fav').addEventListener('click', () => {
                     item.favorite = !item.favorite;
                     this.saveHistory();
                     this.renderHistory();
                 });
 
-                card.querySelector('.copy').addEventListener('click', async (e) => {
-                    e.stopPropagation();
+                card.querySelector('.copy').addEventListener('click', async () => {
                     try {
                         await navigator.clipboard.writeText(item.target);
                         showToast('📋 Đã sao chép!', 'success');
@@ -1197,12 +1417,21 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 });
 
-                card.querySelector('.del').addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    translationHistory = translationHistory.filter((h) => h !== item);
+                card.querySelector('.del').addEventListener('click', () => {
+                    const removedIdx = translationHistory.indexOf(item);
+                    if (removedIdx === -1) return;
+                    translationHistory.splice(removedIdx, 1);
                     this.saveHistory();
                     this.renderHistory();
-                    showToast('🗑️ Đã xóa mục lịch sử', 'success');
+                    showToast('🗑️ Đã xóa mục lịch sử', 'success', {
+                        actionLabel: 'Hoàn tác',
+                        onAction: () => {
+                            const insertAt = Math.min(removedIdx, translationHistory.length);
+                            translationHistory.splice(insertAt, 0, item);
+                            this.saveHistory();
+                            this.renderHistory();
+                        }
+                    });
                 });
 
                 list.appendChild(card);
@@ -1239,13 +1468,61 @@ document.addEventListener('DOMContentLoaded', () => {
         getTargetLang: () => UI.lang.target.value,
         getLastDetectedLang: () => lastDetectedLang,
         hasValidTranslation: () => hasValidTranslation,
+        isSpeechEnabled: () => Boolean(settings.speech),
         getLangName: (code) => LANG_NAMES[code] || code,
         getOcrLang: () => OCR_LANG_MAP[UI.lang.source.value] || 'eng',
         getHistory: () => translationHistory,
-        setTargetResult: (text, providerLabel) => {
+        setDetectedLang: (code, isFallback = false) => {
+            const norm = normalizeLangCode(code);
+            if (UI.lang.source.value === 'auto' && norm && norm !== 'auto') {
+                lastDetectedLang = norm;
+                const suffix = isFallback ? ' (ước đoán)' : '';
+                UI.lang.detected.textContent = `Phát hiện: ${LANG_NAMES[norm] || norm}${suffix}`;
+            }
+        },
+        setTargetResult: (text, providerLabel, options = null) => {
             UI.text.target.value = text;
             hasValidTranslation = Boolean(text);
+            lastTranslatedSource = UI.text.source.value.trim();
             if (providerLabel) UI.text.provider.textContent = providerLabel;
+
+            if (options && Object.prototype.hasOwnProperty.call(options, 'romanization')) {
+                const roman = String(options.romanization || '').trim();
+                lastRomanization = roman && roman.toLowerCase() !== String(text || '').trim().toLowerCase() ? roman : '';
+                if (lastRomanization) {
+                    UI.text.romanText.textContent = lastRomanization;
+                    UI.text.romanBox.hidden = false;
+                } else {
+                    UI.text.romanText.textContent = '';
+                    UI.text.romanBox.hidden = true;
+                }
+            }
+
+            if (options?.detectedLang && UI.lang.source.value === 'auto') {
+                const norm = normalizeLangCode(options.detectedLang);
+                if (norm && norm !== 'auto') {
+                    lastDetectedLang = norm;
+                    UI.lang.detected.textContent = `Phát hiện: ${LANG_NAMES[norm] || norm}${options.usedFallback ? ' (ước đoán)' : ''}`;
+                }
+            }
+
+            if (options?.saveHistory && text) {
+                const sl = UI.lang.source.value === 'auto'
+                    ? (options.detectedLang || lastDetectedLang || 'auto')
+                    : UI.lang.source.value;
+                App.addToHistory(
+                    UI.text.source.value.trim(),
+                    text,
+                    sl,
+                    UI.lang.target.value,
+                    options.duration,
+                    options.provider || 'Google',
+                    lastRomanization
+                );
+                App.incrementTranslationCount();
+            }
+
+            window.ShenheFeatures?.refreshBilingualIfActive?.();
         },
         translateWithGoogle,
         translateWithMyMemory,
@@ -1256,6 +1533,8 @@ document.addEventListener('DOMContentLoaded', () => {
             UI.text.source.value = clipped ? rawSrc.slice(0, MAX_CHARS) : rawSrc;
             UI.text.target.value = String(dst ?? '');
             hasValidTranslation = Boolean(dst);
+            lastTranslatedSource = UI.text.source.value.trim();
+            lastRomanization = '';
             UI.text.romanText.textContent = '';
             UI.text.romanBox.hidden = true;
             UI.lang.detected.textContent = '';
@@ -1270,9 +1549,11 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         activateTab: (tabId) => App.activateTab(tabId),
         speak: (text, lang) => App._speak?.(text, lang),
+        stopSpeaking: () => App._stopSpeaking?.(),
         showToast,
-        addToHistory: (source, target, sl, tl, duration, provider) =>
-            App.addToHistory(source, target, sl, tl, duration, provider),
+        showConfirm,
+        addToHistory: (source, target, sl, tl, duration, provider, romanization) =>
+            App.addToHistory(source, target, sl, tl, duration, provider, romanization),
         incrementTranslationCount: () => App.incrementTranslationCount()
     };
 

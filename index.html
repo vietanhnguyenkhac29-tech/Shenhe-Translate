@@ -272,6 +272,29 @@
                             </button>
                         </div>
                         <div class="media-action-group">
+                            <label class="ocr-filter-control" for="ocrLangSelect" title="Chọn ngôn ngữ chữ trên ảnh (tự quét lại khi đổi)">
+                                <span>OCR:</span>
+                                <select id="ocrLangSelect" aria-label="Ngôn ngữ quét OCR">
+                                    <option value="auto" selected>Anh + Việt</option>
+                                    <option value="eng">Tiếng Anh</option>
+                                    <option value="vie">Tiếng Việt</option>
+                                    <option value="chi_sim">Tiếng Trung</option>
+                                    <option value="jpn">Tiếng Nhật</option>
+                                    <option value="kor">Tiếng Hàn</option>
+                                    <option value="fra">Tiếng Pháp</option>
+                                    <option value="deu">Tiếng Đức</option>
+                                    <option value="spa">Tây Ban Nha</option>
+                                    <option value="rus">Tiếng Nga</option>
+                                    <option value="tha">Tiếng Thái</option>
+                                    <option value="ara">Tiếng Ả Rập</option>
+                                    <option value="hin">Tiếng Hindi</option>
+                                    <option value="ind">Indonesia</option>
+                                    <option value="msa">Malaysia</option>
+                                    <option value="por">Bồ Đào Nha</option>
+                                    <option value="ita">Tiếng Ý</option>
+                                    <option value="nld">Hà Lan</option>
+                                </select>
+                            </label>
                             <label class="ocr-filter-control" for="ocrFilterSelect" title="Mức lọc bỏ đường nét và ký tự nhiễu">
                                 <span>Lọc:</span>
                                 <select id="ocrFilterSelect" aria-label="Mức lọc nhiễu OCR">
@@ -280,6 +303,14 @@
                                     <option value="all">Tất cả</option>
                                 </select>
                             </label>
+                            <button type="button" id="retranslateImageBtn" class="chip-btn" title="Dịch lại theo ngôn ngữ đích hiện tại">
+                                <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+                                <span>Dịch lại</span>
+                            </button>
+                            <button type="button" id="changeImageBtn" class="chip-btn" title="Chọn ảnh khác">
+                                <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
+                                <span>Đổi ảnh</span>
+                            </button>
                             <button type="button" id="downloadImageBtn" class="chip-btn chip-btn-primary">
                                 <i class="fa-solid fa-download" aria-hidden="true"></i>
                                 <span>Tải PNG</span>
@@ -306,7 +337,7 @@
                     <p id="ocrStatus" class="status-text" aria-live="polite">❄️ Đang xử lý...</p>
 
                     <details id="imageTextDetails" class="doc-details">
-                        <summary>Xem / sao chép văn bản đã quét</summary>
+                        <summary id="imageTextSummaryTitle">Xem / sửa &amp; sao chép văn bản đã quét</summary>
                         <div id="imageTextSummary" class="image-text-summary"></div>
                     </details>
                 </div>
@@ -317,7 +348,7 @@
                 <div class="upload-area" id="docDropZone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả tài liệu để dịch">
                     <i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i>
                     <p class="upload-title">Nhấn để tải tài liệu lên hoặc kéo thả vào đây</p>
-                    <p class="sub-text">Hỗ trợ PDF, ZIP và file văn bản đơn lẻ • Tối đa 25 MB</p>
+                    <p class="sub-text">Hỗ trợ PDF, ZIP, TXT, MD, SRT, VTT, JSON, CSV, HTML, XML, YAML, INI, JS, TS, PY, CSS • Tối đa 25 MB</p>
                     <input type="file" id="docInput" accept=".pdf,.zip,.txt,.md,.csv,.json,.srt,.vtt,.html,.htm,.xml,.log,.yaml,.yml,.ini,.js,.ts,.py,.css" hidden>
                 </div>
 
@@ -376,7 +407,10 @@
         </main>
     </div>
 
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite">
+        <span id="toastText"></span>
+        <button type="button" id="toastActionBtn" class="toast-action-btn" hidden></button>
+    </div>
 
     <!-- Settings Panel -->
     <aside id="settingsPanel" class="settings-panel" role="dialog" aria-label="Cài đặt">
@@ -489,7 +523,7 @@
 
     <!-- Glossary Modal (Từ điển thuật ngữ riêng) -->
     <div id="glossaryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="glossaryModalTitle" hidden>
-        <div class="modal-card">
+        <div class="modal-card glossary-modal-card">
             <div class="modal-header">
                 <h3 id="glossaryModalTitle"><i class="fa-solid fa-book-bookmark" aria-hidden="true"></i> Từ điển thuật ngữ riêng</h3>
                 <button type="button" id="closeGlossaryBtn" class="close-settings" aria-label="Đóng từ điển thuật ngữ" title="Đóng">
@@ -512,10 +546,10 @@
                     <span>Xóa hết</span>
                 </button>
             </div>
-            <form id="glossaryForm" class="glossary-form">
-                <input type="text" id="glossarySourceInput" maxlength="80" placeholder="Từ gốc (VD: Traveler)" required aria-label="Thuật ngữ gốc">
+            <form id="glossaryForm" class="glossary-form" novalidate>
+                <input type="text" id="glossarySourceInput" maxlength="80" placeholder="Từ gốc (VD: Traveler)" aria-label="Thuật ngữ gốc">
                 <i class="fa-solid fa-arrow-right glossary-arrow" aria-hidden="true"></i>
-                <input type="text" id="glossaryTargetInput" maxlength="80" placeholder="Dịch cố định (VD: Nhà Lữ Hành)" required aria-label="Nghĩa cố định">
+                <input type="text" id="glossaryTargetInput" maxlength="80" placeholder="Bản dịch (VD: Nhà Lữ Hành)" aria-label="Nghĩa cố định">
                 <button type="submit" class="glossary-add-btn" aria-label="Thêm thuật ngữ">
                     <i class="fa-solid fa-plus" aria-hidden="true"></i>
                     <span>Thêm</span>
@@ -536,13 +570,13 @@
             </div>
             <p id="flashcardMeta" class="modal-desc"></p>
             <div id="flashcardStage" class="flashcard-stage">
-                <div id="flashcardCard" class="flashcard" role="button" tabindex="0" aria-label="Nhấn để lật thẻ Flashcard">
-                    <div class="flashcard-face flashcard-front">
+                <div id="flashcardCard" class="flashcard" role="button" tabindex="0" aria-label="Lật thẻ Flashcard (nhấn hoặc ấn Space)">
+                    <div id="flashcardFrontFace" class="flashcard-face flashcard-front" aria-hidden="false">
                         <span id="flashcardFrontLang" class="flashcard-lang"></span>
                         <div id="flashcardFrontText" class="flashcard-text"></div>
                         <span class="flashcard-tip">Nhấn hoặc ấn Space để lật thẻ</span>
                     </div>
-                    <div class="flashcard-face flashcard-back">
+                    <div id="flashcardBackFace" class="flashcard-face flashcard-back" aria-hidden="true">
                         <span id="flashcardBackLang" class="flashcard-lang"></span>
                         <div id="flashcardBackText" class="flashcard-text"></div>
                         <span class="flashcard-tip">Nhấn để quay lại mặt trước</span>
@@ -570,6 +604,23 @@
                     <span>Tiếp</span>
                     <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirmModal" class="modal-backdrop confirm-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalMessage" hidden>
+        <div class="modal-card confirm-modal-card">
+            <div class="modal-header">
+                <h3 id="confirmModalTitle"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Xác nhận</h3>
+                <button type="button" id="confirmCloseBtn" class="close-settings" aria-label="Đóng hộp thoại xác nhận" title="Đóng">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <p id="confirmModalMessage" class="modal-desc"></p>
+            <div class="confirm-actions">
+                <button type="button" id="confirmCancelBtn" class="chip-btn">Hủy</button>
+                <button type="button" id="confirmOkBtn" class="chip-btn chip-btn-danger-solid">Xác nhận</button>
             </div>
         </div>
     </div>

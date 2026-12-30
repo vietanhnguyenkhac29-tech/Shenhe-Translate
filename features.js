@@ -107,7 +107,7 @@
             for (const item of tokens) {
                 // Khoan dung nếu API dịch chèn khoảng trắng/đổi chữ hoa-thường trong token
                 const tolerant = new RegExp(`X\\s*S\\s*H\\s*G\\s*${item.index}\\s*X`, 'gi');
-                result = result.replace(tolerant, item.target);
+                result = result.replace(tolerant, () => item.target);
             }
             return result;
         }
@@ -160,6 +160,8 @@
             flashcardMeta: document.getElementById('flashcardMeta'),
             flashcardStage: document.getElementById('flashcardStage'),
             flashcardCard: document.getElementById('flashcardCard'),
+            flashcardFrontFace: document.getElementById('flashcardFrontFace'),
+            flashcardBackFace: document.getElementById('flashcardBackFace'),
             flashcardFrontLang: document.getElementById('flashcardFrontLang'),
             flashcardFrontText: document.getElementById('flashcardFrontText'),
             flashcardBackLang: document.getElementById('flashcardBackLang'),
@@ -172,6 +174,11 @@
             flashcardSpeakBtn: document.getElementById('flashcardSpeakBtn'),
             flashcardCounter: document.getElementById('flashcardCounter')
         };
+
+        function syncModalBodyState() {
+            const anyOpen = !el.glossaryModal.hidden || !el.flashcardModal.hidden;
+            document.body.classList.toggle('modal-open', anyOpen);
+        }
 
         // --- Glossary UI ---
         function updateGlossaryBadge() {
@@ -214,10 +221,20 @@
                 });
 
                 row.querySelector('.del').addEventListener('click', () => {
-                    glossaryItems = glossaryItems.filter((g) => g !== item);
+                    const idx = glossaryItems.indexOf(item);
+                    if (idx === -1) return;
+                    glossaryItems.splice(idx, 1);
                     safeWrite(GLOSSARY_KEY, glossaryItems);
                     renderGlossary();
-                    app.showToast('🗑️ Đã xóa thuật ngữ', 'success');
+                    app.showToast('🗑️ Đã xóa thuật ngữ', 'success', {
+                        actionLabel: 'Hoàn tác',
+                        onAction: () => {
+                            const insertAt = Math.min(idx, glossaryItems.length);
+                            glossaryItems.splice(insertAt, 0, item);
+                            safeWrite(GLOSSARY_KEY, glossaryItems);
+                            renderGlossary();
+                        }
+                    });
                 });
 
                 el.glossaryList.appendChild(row);
@@ -228,6 +245,7 @@
 
         function openGlossary() {
             el.glossaryModal.hidden = false;
+            syncModalBodyState();
             el.glossaryEnabledToggle.checked = glossaryEnabled;
             renderGlossary();
             el.glossarySourceInput.focus();
@@ -235,6 +253,7 @@
 
         function closeGlossary() {
             el.glossaryModal.hidden = true;
+            syncModalBodyState();
         }
 
         el.glossaryBtn.addEventListener('click', openGlossary);
@@ -272,8 +291,16 @@
             );
         });
 
-        el.clearGlossaryBtn.addEventListener('click', () => {
+        el.clearGlossaryBtn.addEventListener('click', async () => {
             if (glossaryItems.length === 0) return;
+            const ok = app.showConfirm
+                ? await app.showConfirm({
+                    title: 'Xóa toàn bộ thuật ngữ?',
+                    message: `Bạn có chắc muốn xóa tất cả ${glossaryItems.length} thuật ngữ trong từ điển?`,
+                    confirmLabel: 'Xóa hết'
+                })
+                : window.confirm(`Xóa toàn bộ ${glossaryItems.length} thuật ngữ?`);
+            if (!ok) return;
             glossaryItems = [];
             safeWrite(GLOSSARY_KEY, glossaryItems);
             renderGlossary();
@@ -284,7 +311,12 @@
             e.preventDefault();
             const source = el.glossarySourceInput.value.trim();
             const target = el.glossaryTargetInput.value.trim();
-            if (!source || !target) return;
+            if (!source || !target) {
+                app.showToast('⚠️ Vui lòng nhập cả từ gốc và bản dịch cố định', 'warning');
+                if (!source) el.glossarySourceInput.focus();
+                else el.glossaryTargetInput.focus();
+                return;
+            }
 
             const existing = glossaryItems.find((g) => g.source.toLowerCase() === source.toLowerCase());
             if (existing) {
@@ -298,14 +330,33 @@
             safeWrite(GLOSSARY_KEY, glossaryItems);
             el.glossarySourceInput.value = '';
             el.glossaryTargetInput.value = '';
+            el.glossarySourceInput.focus();
             renderGlossary();
         });
 
         // --- Insight Panel helpers ---
+        function clearStaleNotice() {
+            const old = el.insightBody.querySelector('.insight-stale-banner');
+            if (old) old.remove();
+        }
+
         function showInsight(iconClass, titleText, htmlContent) {
             el.insightTitle.innerHTML = `<i class="${iconClass}" aria-hidden="true"></i> ${escapeHtml(titleText)}`;
             el.insightBody.innerHTML = htmlContent;
             el.insightPanel.hidden = false;
+        }
+
+        function markInsightStale(message) {
+            if (el.insightPanel.hidden) return;
+            if (el.insightBody.querySelector('.insight-stale-banner')) {
+                el.insightBody.querySelector('.insight-stale-banner').textContent = `⚠️ ${message}`;
+                return;
+            }
+            const banner = document.createElement('div');
+            banner.className = 'insight-stale-banner';
+            banner.setAttribute('role', 'status');
+            banner.textContent = `⚠️ ${message}`;
+            el.insightBody.prepend(banner);
         }
 
         function closeInsight() {
@@ -330,6 +381,13 @@
                 return;
             }
 
+            const sl = app.getSourceLang();
+            const tl = app.getTargetLang();
+            if (sl !== 'auto' && sl === tl) {
+                app.showToast(`⚠️ Ngôn ngữ nguồn và đích đều là ${app.getLangName(tl)}`, 'warning');
+                return;
+            }
+
             bilingualActive = false;
             el.bilingualBtn.classList.remove('active');
             el.bilingualBtn.setAttribute('aria-pressed', 'false');
@@ -337,12 +395,11 @@
             if (insightController) insightController.abort();
             insightController = new AbortController();
             const { signal } = insightController;
+            const startTime = Date.now();
 
             el.compareBtn.disabled = true;
             showInsight('fa-solid fa-scale-balanced', 'So sánh song song: Google vs MyMemory', '<p class="back-trans-meta">❄️ Đang lấy bản dịch từ cả 2 nguồn...</p>');
 
-            const sl = app.getSourceLang();
-            const tl = app.getTargetLang();
             const prepared = glossaryApi.protect(rawText);
 
             const [gRes, mRes] = await Promise.allSettled([
@@ -353,12 +410,22 @@
             el.compareBtn.disabled = false;
             if (signal.aborted) return;
 
+            const duration = Date.now() - startTime;
             const googleText = gRes.status === 'fulfilled'
                 ? glossaryApi.restore(gRes.value.text, prepared.tokens)
                 : null;
+            const googleRoman = gRes.status === 'fulfilled' ? (gRes.value.romanization || '').trim() : '';
+            const googleDetected = gRes.status === 'fulfilled' ? gRes.value.detectedLang : null;
+
             const myMemoryText = mRes.status === 'fulfilled'
                 ? glossaryApi.restore(mRes.value.text, prepared.tokens)
                 : null;
+            const mmDetected = mRes.status === 'fulfilled' ? mRes.value.detectedLang : null;
+
+            const resolvedDetected = googleDetected || mmDetected;
+            if (sl === 'auto' && resolvedDetected && resolvedDetected !== 'auto') {
+                app.setDetectedLang?.(resolvedDetected, !googleDetected && Boolean(mmDetected));
+            }
 
             const googleCard = `
                 <div class="compare-card">
@@ -390,12 +457,26 @@
 
             el.insightBody.querySelectorAll('.compare-use-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
+                    clearStaleNotice();
                     const which = btn.getAttribute('data-use');
                     if (which === 'google' && googleText) {
-                        app.setTargetResult(googleText, 'Nguồn: Google (chọn khi so sánh)');
+                        app.setTargetResult(googleText, `Nguồn: Google (so sánh) • ${duration}ms`, {
+                            romanization: googleRoman,
+                            detectedLang: googleDetected,
+                            provider: 'Google',
+                            duration,
+                            saveHistory: true
+                        });
                         app.showToast('✅ Đã áp dụng bản dịch Google', 'success');
                     } else if (which === 'mymemory' && myMemoryText) {
-                        app.setTargetResult(myMemoryText, 'Nguồn: MyMemory (chọn khi so sánh)');
+                        app.setTargetResult(myMemoryText, `Nguồn: MyMemory (so sánh) • ${duration}ms`, {
+                            romanization: '',
+                            detectedLang: mmDetected,
+                            usedFallback: true,
+                            provider: 'MyMemory',
+                            duration,
+                            saveHistory: true
+                        });
                         app.showToast('✅ Đã áp dụng bản dịch MyMemory', 'success');
                     }
                 });
@@ -509,9 +590,20 @@
         });
 
         // --- Flashcard 3D Modal ---
+        function syncFlashcardFacesAria() {
+            const isFlipped = el.flashcardCard.classList.contains('flipped');
+            if (el.flashcardFrontFace) el.flashcardFrontFace.setAttribute('aria-hidden', String(isFlipped));
+            if (el.flashcardBackFace) el.flashcardBackFace.setAttribute('aria-hidden', String(!isFlipped));
+            el.flashcardCard.setAttribute(
+                'aria-label',
+                isFlipped ? 'Mặt sau thẻ Flashcard — nhấn hoặc ấn Space để quay lại' : 'Mặt trước thẻ Flashcard — nhấn hoặc ấn Space để lật'
+            );
+        }
+
         function renderFlashcard() {
             const total = flashcardItems.length;
             el.flashcardCard.classList.remove('flipped');
+            syncFlashcardFacesAria();
 
             if (total === 0) {
                 el.flashcardStage.hidden = true;
@@ -524,6 +616,9 @@
             el.flashcardStage.hidden = false;
             el.flashcardControls.hidden = false;
             el.flashcardEmpty.hidden = true;
+            if (el.flashcardSpeakBtn) {
+                el.flashcardSpeakBtn.hidden = app.isSpeechEnabled ? !app.isSpeechEnabled() : false;
+            }
 
             const item = flashcardItems[flashcardIndex];
             el.flashcardFrontLang.textContent = app.getLangName(item.sl);
@@ -547,20 +642,25 @@
             }
             flashcardIndex = 0;
             el.flashcardModal.hidden = false;
+            syncModalBodyState();
             renderFlashcard();
             el.flashcardCard.focus();
         }
 
         function closeFlashcards() {
+            app.stopSpeaking?.();
             el.flashcardModal.hidden = true;
+            syncModalBodyState();
         }
 
         function flipCard() {
             el.flashcardCard.classList.toggle('flipped');
+            syncFlashcardFacesAria();
         }
 
         function stepCard(delta) {
             if (flashcardItems.length === 0) return;
+            app.stopSpeaking?.();
             flashcardIndex = (flashcardIndex + delta + flashcardItems.length) % flashcardItems.length;
             renderFlashcard();
         }
@@ -585,6 +685,8 @@
 
         // Phím tắt toàn cục cho Modal
         document.addEventListener('keydown', (e) => {
+            const confirmModal = document.getElementById('confirmModal');
+            if (confirmModal && !confirmModal.hidden) return;
             if (!el.glossaryModal.hidden && e.key === 'Escape') {
                 closeGlossary();
                 return;
@@ -610,6 +712,7 @@
 
         // Lưu lại hàm gọi nội bộ
         window.ShenheFeatures.resetInsight = closeInsight;
+        window.ShenheFeatures.markInsightStale = markInsightStale;
         window.ShenheFeatures.refreshBilingualIfActive = () => {
             if (bilingualActive) renderBilingual();
         };
@@ -619,6 +722,7 @@
         init,
         glossary: glossaryApi,
         resetInsight: null,
+        markInsightStale: null,
         refreshBilingualIfActive: null
     };
 })();
